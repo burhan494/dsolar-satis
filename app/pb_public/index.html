@@ -2024,7 +2024,7 @@ function fKredi() {
     bagUst(); edBagla(KT, fKredi); }).catch(hata);
   if (alt === "limit") return liste("fin_limitler", "", "banka").then(function (LM) {
     var cub = function (r, l, ad) { var y = l ? Math.min(100, r / l * 100) : 0; return '<div style="font-size:12px;color:var(--muted);margin-top:6px">' + ad + ": <b style=\"color:var(--text)\">" + sayi(r || 0) + "</b> / " + sayi(l || 0) + (l ? " (%" + sayi(y) + ")" : "") + '</div><div class="krBar" style="margin-top:3px"><i style="width:' + y + '%;background:' + (y > 85 ? "#dc2626" : y > 60 ? "#f59e0b" : "#16a34a") + '"></i></div>'; };
-    $("fm").innerHTML = ust + '<div class="card"><h3>Banka limitleri ve risk</h3>' + (LM.map(function (l) { return '<div class="row" data-ed="fin_limitler|' + l.id + '" style="align-items:flex-start">' + bankaRozet(l.banka) + '<div class="t"><b>' + esc(l.banka) + (l.revize ? ' <small style="color:var(--muted);font-weight:500">revize ' + tarih(l.revize) + "</small>" : "") + "</b>" + cub(l.grupRisk, l.grupLimit, "Grup") + cub(l.nakdiRisk, l.nakdiLimit, "Nakdi") + cub(l.gayriRisk, l.gayriLimit, "Gayrinakdi") + "</div></div>"; }).join("") || '<div class="bos">Limit kaydı yok.</div>') + '<div style="padding:0 14px 12px">' + yeniBtn("fin_limitler", "Limit ekle") + "</div></div>";
+    $("fm").innerHTML = ust + '<div class="card"><h3>Banka limitleri ve risk</h3>' + (LM.map(function (l) { return '<div class="row" data-ed="fin_limitler|' + l.id + '" style="align-items:flex-start">' + bankaRozet(l.banka) + '<div class="t"><b>' + esc(l.banka) + (l.revize ? ' <small style="color:var(--muted);font-weight:500">revize ' + tarih(l.revize) + "</small>" : "") + "</b>" + cub(l.grupRisk, l.grupLimit, "Grup") + cub(l.nakdiRisk, l.nakdiLimit, "Nakdi") + cub(l.gayriRisk, l.gayriLimit, "Gayrinakdi") + (l.not ? '<small style="display:block;color:var(--muted);margin-top:6px">' + esc(l.not) + "</small>" : "") + "</div></div>"; }).join("") || '<div class="bos">Limit kaydı yok.</div>') + '<div style="padding:0 14px 12px">' + yeniBtn("fin_limitler", "Limit ekle") + "</div></div>";
     bagUst(); edBagla(LM, fKredi); }).catch(hata);
   if (alt === "teminat") return liste("fin_teminatlar", "", "bitis").then(function (TM) {
     var top = {}; TM.forEach(function (t) { if (t.durum === "Aktif" || !t.durum) top[t.pb || "TRY"] = (top[t.pb || "TRY"] || 0) + (+t.tutar || 0); });
@@ -2705,7 +2705,9 @@ function edAc(yer, tur, r) {
     if (tur === "cek" && yeni) { b.kategori = "Çek"; }
     if (tur === "ortak_cari" && b.tutarUsd == null && b.tutar != null) b.tutarUsd = b.pb === "USD" ? b.tutar : b.kur ? Math.round(b.tutar / b.kur * 100) / 100 : null;
     $("edK2").disabled = true;
-    api("/api/collections/" + kol + "/records" + (yeni ? "" : "/" + r.id), { method: yeni ? "POST" : "PATCH", body: b }).then(function () { toast("Kaydedildi"); ED.sonra && ED.sonra(); })
+    api("/api/collections/" + kol + "/records" + (yeni ? "" : "/" + r.id), { method: yeni ? "POST" : "PATCH", body: b }).then(function (kay) { toast("Kaydedildi");
+      if (kol === "fin_teminatlar" && (r.durum === "Aktif" || !r.durum) && (b.durum === "Kapandı" || b.durum === "İade edildi")) return teminatRiskDus(Object.assign({}, r, b, kay || {})).then(function () { ED.sonra && ED.sonra(); });
+      ED.sonra && ED.sonra(); })
       .catch(function (e) { $("edK2").disabled = false; hata(e); });
   };
   // kredi/kart silinirken ona bağlı planlı (ödenmemiş) hareketler de silinir; ödenmişler kasa geçmişi için kalır
@@ -2721,6 +2723,23 @@ function edBagla(kayitlar, sonra) {
   ED.sonra = sonra; ED.kayit = {}; kayitlar.forEach(function (x) { ED.kayit[x.id] = x; });
   Array.prototype.forEach.call(document.querySelectorAll("[data-ed]"), function (el) { el.style.cursor = "pointer"; el.onclick = function (ev) { if (ev.target.closest("button,select,input,a")) return; var p = el.dataset.ed.split("|"); edAc(el, p[0], ED.kayit[p[1]] || {}); }; });
   Array.prototype.forEach.call(document.querySelectorAll("[data-yeni]"), function (el) { el.onclick = function () { var t = el.dataset.yeni, r = {}; if (t === "cek") { r.yon = "Çıkış"; r.durum = "Planlandı"; r.tarih = bugun(); } edAc(el, t, r); }; });
+}
+/* teminat kapanınca/iade edilince o bankanın gayrinakdi ve grup riskinden düşülür (bir kez; teminat notuna işaret düşülür) */
+function teminatRiskDus(t) {
+  if (/riskten düşüldü/.test(t.not || "")) return Promise.resolve();
+  var bk = function (x) { return String(x || "").trim().toLocaleLowerCase("tr"); };
+  return Promise.all([liste("fin_limitler", "", "banka"), kurKartiGetir()]).then(function (R) {
+    var l = R[0].filter(function (x) { return bk(x.banka) === bk(t.banka); })[0], KU = R[1];
+    if (!l) { toast(t.banka + " için limit/risk kaydı yok; risk elle güncellenmeli"); return; }
+    var pb = t.pb || "TRY", tl = pb === "USD" ? (+t.tutar || 0) * KU.usd : pb === "EUR" ? (+t.tutar || 0) * KU.eur : (+t.tutar || 0);
+    var g = prompt(l.banka + " riskinden düşülecek TL tutarı\n(" + para(t.tutar, pb) + " teminat" + (pb !== "TRY" ? "; bugünkü kurla önerilen, mümkünse bankanın risk dökümündeki karşılığını yazın" : "") + ")\nBoş bırakırsanız risk değişmez.", sayi(Math.round(tl)));
+    var n = g == null ? null : num(String(g));
+    if (!n) { toast("Risk değiştirilmedi"); return; }
+    var not = ((l.not || "") + (l.not ? " · " : "") + tarih(bugun()) + ": " + (t.lehtar || "teminat") + " " + para(t.tutar, pb) + " teminatı " + (t.durum || "kapandı").toLocaleLowerCase("tr") + "; riskten " + sayi(n) + " TL düşüldü").trim();
+    return api("/api/collections/fin_limitler/records/" + l.id, { method: "PATCH", body: { gayriRisk: Math.max(0, (+l.gayriRisk || 0) - n), grupRisk: Math.max(0, (+l.grupRisk || 0) - n), not: not } })
+      .then(function () { return api("/api/collections/fin_teminatlar/records/" + t.id, { method: "PATCH", body: { not: ((t.not || "") + (t.not ? " · " : "") + "riskten düşüldü " + tarih(bugun())).trim() } }); })
+      .then(function () { toast(l.banka + " gayrinakdi ve grup riski " + sayi(n) + " TL azaltıldı"); });
+  }).catch(hata);
 }
 function yeniBtn(t, ad) { return '<button class="btn sm" data-yeni="' + t + '" style="margin:8px 0 0">+ ' + ad + "</button>"; }
 /* çekler: kategori "Çek" ya da çek bilgisi olan hareketler */
