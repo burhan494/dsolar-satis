@@ -2224,15 +2224,15 @@ function gesUretim(g, ay, P, oran) {
   if (ay < ay0 && g.uretimKwh > 0 && (nO ? nO >= gs - 1 : !(iscTam && +g.uretimKwh < 0.6 * iscTam))) return { kwh: +g.uretimKwh, kaynak: "OSOS", bilinen: +g.uretimKwh, gun: gs };
   if (ay < ay0 && g.uretimKwh > 0 && !nO && !it.n) return { kwh: +g.uretimKwh, kaynak: "OSOS (eksik olabilir)" };
   // gün gün: OSOS > iSolarCloud × oran > profil; süren ayda yalnız dünkü güne kadar gerçek veri sayılır
-  var son = ay < ay0 ? gs : +b.slice(8, 10) - 1, t = 0, bil = 0, a1 = 0, a2 = 0, a3 = 0;
+  var son = ay < ay0 ? gs : +b.slice(8, 10) - 1, t = 0, bil = 0, a1 = 0, a2 = 0, a3 = 0, a6 = 0;
   if (ay === ay0 && !nO && !it.n && !Object.keys(Yp).length && g.uretimKwh > 0) { bil = +g.uretimKwh; return { kwh: bil + Math.max(0, gs - son) * bekG, kaynak: "OSOS (elle, " + son + " gün) + profil", kismi: true, bilinen: bil, gun: son }; }
   for (var d = 1; d <= gs; d++) { var dd = String(d).padStart(2, "0");
     if (d <= son && O[d] != null) { t += +O[d]; bil += +O[d]; a1++; }
     else if (d <= son && Yp[d] != null) { t += +Yp[d]; bil += +Yp[d]; a4++; }
-    else if (d <= son && I[dd] != null && I[dd] !== "") { t += +I[dd] * oran; bil += +I[dd] * oran; a2++; }
+    else if (d <= son && I[dd] != null && I[dd] !== "") { t += +I[dd] * oran; bil += +I[dd] * oran; a2++; if (g.iscEk && g.iscEk[dd]) a6++; }
     else { t += bekG; a3++; } }
   if (!a1 && !a2 && !a4) return { kwh: gesBeklenenKwh(ay, P), kaynak: "profil tahmini" + (ay === ay0 ? " (ay sürüyor)" : ""), kismi: ay === ay0 };
-  var p = []; if (a1) p.push("OSOS " + a1 + " gün"); if (a4) p.push("yük profili " + a4 + " gün"); if (a2) p.push("iSolarCloud" + (oran !== 1 ? " × " + sayi(oran, 3) : "") + " " + a2 + " gün"); if (a3) p.push("profil " + a3 + " gün");
+  var p = []; if (a1) p.push("OSOS " + a1 + " gün"); if (a4) p.push("yük profili " + a4 + " gün"); if (a2) p.push("iSolarCloud" + (oran !== 1 ? " × " + sayi(oran, 3) : "") + " " + a2 + " gün" + (a6 ? " (" + a6 + " günü haberleşme düzeltmeli)" : "")); if (a3) p.push("profil " + a3 + " gün");
   return { kwh: t, kaynak: p.join(" + "), kismi: ay === ay0, bilinen: bil, gun: a1 + a2 + a4 };
 }
 function gesOranSec(G) { return gesOranGun(G) || gesOranHesap(G); }
@@ -2257,7 +2257,7 @@ function gesGrafik(g, ay, P) {
   for (var d = 1; d <= gs; d++) { var k = String(d).padStart(2, "0"); mx = Math.max(mx, +I[k] || 0, +T[k] || 0); }
   var W = 620, Hh = 150, bw = W / gs, bars = "", cizgi = [];
   for (var d2 = 1; d2 <= gs; d2++) { var k2 = String(d2).padStart(2, "0"), v = +I[k2] || 0, t = +T[k2] || 0, h = v / mx * (Hh - 18), x = (d2 - 1) * bw;
-    var dus = t > 0 && v < 0.8 * t; bars += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + (dus ? "#f97316" : "#f59e0b") + '"><title>' + d2 + " " + AYLAR[+ay.slice(5, 7) - 1] + ": " + sayi(v) + " kWh" + (t ? " / teorik " + sayi(t) : "") + "</title></rect>";
+    var dus = t > 0 && v < 0.8 * t; bars += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + (dus ? "#f97316" : "#f59e0b") + '"><title>' + d2 + " " + AYLAR[+ay.slice(5, 7) - 1] + ": " + sayi(v) + " kWh" + (t ? " / teorik " + sayi(t) : "") + (g && g.iscEk && g.iscEk[k2] ? " · haberleşme düzeltmesi: ham " + sayi(g.iscEk[k2].ham) + " kWh, eksik pay %" + sayi(g.iscEk[k2].pay * 100) + " (" + (g.iscEk[k2].inv || []).join(", ") + ")" : "") + "</title></rect>";
     if (t > 0) cizgi.push((x + bw / 2).toFixed(1) + "," + (Hh - t / mx * (Hh - 18)).toFixed(1)); }
   return '<svg viewBox="0 0 ' + W + " " + (Hh + 16) + '" style="width:100%;height:auto;display:block">' + bars + (cizgi.length > 1 ? '<polyline points="' + cizgi.join(" ") + '" fill="none" stroke="#1d3557" stroke-width="1.5" stroke-dasharray="4 3"/>' : "") +
     '<text x="0" y="' + (Hh + 13) + '" font-size="10" fill="#5f6f82">1</text><text x="' + (W - 12) + '" y="' + (Hh + 13) + '" font-size="10" fill="#5f6f82">' + gs + "</text></svg>";
@@ -2311,7 +2311,9 @@ function sGes0() {
     if (acikAr.length) dk.push(["kt", acikAr.length + " açık arıza (iSolarCloud).", "olay"]);
     var invSorY = invSor.filter(function (r) { return !IEinv[r.x.k]; });
     invSorY.filter(function (r) { return r.durum === "kt"; }).forEach(function (r) { dk.push(["kt", r.x.ad + ": " + r.msg + ". İş emri açılmadı.", "inverter"]); });
-    if (invSorY.filter(function (r) { return r.durum !== "kt"; }).length) dk.push(["uy", invSorY.filter(function (r) { return r.durum !== "kt"; }).length + " inverter akranlarının altında çalışıyor, iş emri açılmadı.", "inverter"]);
+    if (invSorY.filter(function (r) { return r.durum === "uy"; }).length) dk.push(["uy", invSorY.filter(function (r) { return r.durum === "uy"; }).length + " inverter akranlarının altında çalışıyor, iş emri açılmadı.", "inverter"]);
+    var invHab = invSor.filter(function (r) { return r.durum === "hab"; }); if (invHab.length) dk.push(["uy", invHab.length + " inverterde haberleşme yok (" + invHab.map(function (r) { return r.x.ad; }).join(", ") + "), son " + Math.max.apply(null, invHab.map(function (r) { return r.hbSon; })) + " gün: üretim kaybı sayılmadı, günlük toplam tamamlandı. Kablo/logger onarılınca veri kendiliğinden düzelir.", "inverter"]);
+    var osF = gesOsosFark(G, oran); if (osF) dk.push(osF);
     IE.filter(ieAcikMi).forEach(function (o) { var dd = o.ieDurum || "Açık", bkA = (BK.filter(function (k) { return k.id === o.bakimci; })[0] || {}).ad;
       dk.push([ieGecik(o) || dd === "Düzelmedi" ? "kt" : "uy", o.ieNo + " · " + o.baslik + ": " + (dd === "Açık" ? "bakımcıya henüz gönderilmedi" : dd === "Düzelmedi" ? "çözüldü denmişti ama düzelmedi" : dd === "Çözüldü" ? "çözüldü, doğrulama bekleniyor" : dd.toLowerCase() + (bkA ? " (" + bkA + ")" : "")) + (ieGecik(o) ? ", son tarih " + tarih(o.sonTarih) + " geçti" : "") + ".", "#isemri/" + o.id]); });
     var bsO = gesBoslukOzet(G); if (bsO) dk.push(bsO); dk = dk.concat(gesProDk(G, RA, P, IS));
@@ -2335,7 +2337,7 @@ function sGes0() {
     $("invK").innerHTML = invKarti(IS, P, IEinv);
     bakimciKarti($("bkK"));
     bagT("[data-ie-inv]", function (e) { var r = invA && invA.R.filter(function (x) { return x.x.k === e.dataset.ieInv; })[0]; if (!r) return; e.disabled = true;
-      ieYeni({ baslik: r.x.ad + ": " + (r.durum === "kt" ? "üretim yok" : "düşük üretim"), cihaz: [r.x.ad, r.x.sn ? "SN " + r.x.sn : "", r.x.model].filter(Boolean).join(" · "), invKey: r.x.k, acil: r.durum === "kt",
+      ieYeni({ baslik: r.x.ad + ": " + (r.durum === "kt" ? "üretim yok" : r.durum === "hab" ? "haberleşme yok (veri gelmiyor)" : "düşük üretim"), cihaz: [r.x.ad, r.x.sn ? "SN " + r.x.sn : "", r.x.model].filter(Boolean).join(" · "), invKey: r.x.k, acil: r.durum === "kt",
         kanit: r.msg + (r.m7 != null ? ". Son 7 gün akranlarının %" + Math.round(r.m7 * 100) + " seviyesinde" : "") + (r.mo != null ? ", önceki günlerde %" + Math.round(r.mo * 100) : "") + ". Son 7 günde tahmini kayıp " + sayi(r.kayip) + " kWh (iSolarCloud inverter verisi).", kayipKwh: Math.round(r.kayip) }); });
     bagT("[data-ie-al]", function (e) { var x = acikAr.filter(function (a) { return String(a.kod) === e.dataset.ieAl; })[0]; if (!x) return; e.disabled = true;
       ieYeni({ baslik: x.ad || "iSolarCloud arızası", cihaz: x.cihaz || "", alarmKod: String(x.kod), acil: true, kanit: "iSolarCloud alarmı" + (x.kod ? " (kod " + x.kod + ")" : "") + (x.bas ? ", başlangıç " + x.bas : "") + (x.acik ? ". " + x.acik : "") + "." }); });
@@ -3780,7 +3782,7 @@ function ososYukle(f, G, sonra) {
   }).catch(function (e) { $("osO").innerHTML = '<div class="uyari" style="margin:8px 0">' + esc(e.message) + "</div>"; });
 }
 // OSOS ÷ iSolarCloud gün gün ortanca (sayaç oranı); yeterli gün yoksa ay toplamlarından
-function gesOranGun(G) { var r = []; G.forEach(function (g) { var o = g.osGun || {}, I = g.iscGun || {}; Object.keys(o).forEach(function (d) { var v = +I[String(d).padStart(2, "0")]; if (v > 1000 && +o[d] > 1000) r.push(+o[d] / v); }); });
+function gesOranGun(G) { var r = []; G.forEach(function (g) { var o = g.osGun || {}, I = g.iscGun || {}, E = g.iscEk || {}; Object.keys(o).forEach(function (d) { if (E[String(d).padStart(2, "0")]) return; var v = +I[String(d).padStart(2, "0")]; if (v > 1000 && +o[d] > 1000) r.push(+o[d] / v); }); });
   if (r.length < 5) return null; r.sort(function (a, b) { return a - b; }); return Math.min(1.02, Math.max(0.95, r[Math.floor(r.length / 2)])); }
 function gesIcKayip(g) { var o = (g && g.osGun) || {}, I = (g && g.iscGun) || {}, r = []; Object.keys(o).forEach(function (d) { var v = +I[String(d).padStart(2, "0")]; if (v > 1000 && +o[d] > 1000) r.push(1 - +o[d] / v); }); if (r.length < 3) return null; r.sort(function (a, b) { return a - b; }); return r[Math.floor(r.length / 2)]; }
 function gesDusukGun(g) { var src = g && g.osGun && Object.keys(g.osGun).length >= 7 ? g.osGun : g && g.ypGun && Object.keys(g.ypGun).length >= 7 ? g.ypGun : (g && g.iscGun) || {}, ks = Object.keys(src); if (ks.length < 7) return []; var v = ks.map(function (k) { return +src[k] || 0; }).sort(function (a, b) { return a - b; }), med = v[Math.floor(v.length / 2)];
@@ -3831,7 +3833,9 @@ function reaktifTahmin(a, G, RA) {
 function invAnaliz0(INV) {
   if (!INV || !INV.liste || !INV.liste.length) return null;
   var gunler = []; for (var i = 30; i >= 1; i--) gunler.push(gunSonra(-i).replace(/-/g, ""));
-  var snVar = INV.liste.some(function (x) { return x.sn; }), L = INV.liste.filter(function (x) { return !/sil\s*$|silin|deleted/i.test(String(x.ad || "")) && (!snVar || x.sn); }), G = INV.gun || {}, med = {};
+  var snVar = INV.liste.some(function (x) { return x.sn; }), L = INV.liste.filter(function (x) { return !/sil\s*$|silin|deleted/i.test(String(x.ad || "")) && (!snVar || x.sn); }), G = INV.gun || {}, med = {}, HB = INV.hab || {};
+  /* haberleşme kopuk günler (sunucu bulur): değer yok sayılır, "durdu" ya da kayıp sayılmaz */
+  if (Object.keys(HB).length) { var G2 = {}; Object.keys(G).forEach(function (k) { G2[k] = Object.assign({}, G[k]); (HB[k] || []).forEach(function (d) { delete G2[k][d]; }); }); G = G2; }
   gunler.forEach(function (d) { var v = L.map(function (x) { return +((G[x.k] || {})[d]) || 0; }).filter(function (v) { return v > 0; }).sort(function (a, b) { return a - b; }); if (v.length >= Math.ceil(L.length * 0.6)) med[d] = v[Math.floor(v.length / 2)]; });
   var gk = gunler.filter(function (d) { return med[d] > 0; }), son7 = gk.slice(-7), once = gk.slice(0, -7);
   var ort = function (A) { A = A.slice().sort(function (a, b) { return a - b; }); return A.length ? A[Math.floor(A.length / 2)] : null; };
@@ -3839,25 +3843,29 @@ function invAnaliz0(INV) {
     var s7 = son7.map(function (d) { return r[d]; }).filter(function (v) { return v != null; }), on = once.map(function (d) { return r[d]; }).filter(function (v) { return v != null; });
     var m7 = ort(s7), mo = ort(on), sifir = 0; for (var k = gk.length - 1; k >= 0; k--) { var v = g[gk[k]]; if (v != null && +v <= 0.01) sifir++; else break; }
     var dusukGun = s7.filter(function (v) { return v < 0.6; }).length, kayip = son7.reduce(function (t, d) { var v = g[d]; return t + (v == null ? 0 : Math.max(0, med[d] * (mo && mo >= 0.95 ? Math.min(1, mo) : 1) - (+v || 0))); }, 0);
-    var durum = "ok", msg = "";
-    if (sifir >= 2) { durum = "kt"; msg = "son " + sifir + " gündür üretim yok"; }
+    var durum = "ok", msg = "", hb = HB[x.k] || [], hbSon = 0; for (var q2 = gk.length - 1; q2 >= 0 && hb.indexOf(gk[q2]) >= 0; q2--) hbSon++;
+    if (hbSon >= 1) { durum = "hab"; msg = "son " + hbSon + " gündür iSolarCloud'a veri gelmiyor: haberleşme kopuk (inverter çevrimdışı). Kayıp sayılmadı; santral günlük toplamı bu inverterin normal payıyla tamamlandı, kesin üretim OSOS'tan"; }
+    else if (sifir >= 2) { durum = "kt"; msg = "son " + sifir + " gündür üretim yok"; }
     else if (m7 != null && m7 < 0.92 && (mo == null || mo < 0.95)) { durum = "uy"; msg = "sürekli düşük: akranlarının %" + Math.round(m7 * 100) + " seviyesinde (string, kirlilik ya da gölge?)"; }
     else if (m7 != null && mo != null && m7 < mo - 0.06) { durum = "uy"; msg = "son hafta düştü: %" + Math.round(mo * 100) + " → %" + Math.round(m7 * 100); }
     else if (dusukGun >= 2) { durum = "uy"; msg = "son 7 günün " + dusukGun + "'sinde kesintili (%60 altı)"; }
-    return { x: x, r: r, m7: m7, mo: mo, sifir: sifir, durum: durum, msg: msg, kayip: durum === "ok" ? 0 : kayip, top7: son7.reduce(function (t, d) { return t + (+g[d] || 0); }, 0) }; });
+    return { x: x, r: r, m7: m7, mo: mo, sifir: sifir, durum: durum, msg: msg, hbSon: hbSon, hbGun: hb.length, kayip: durum === "ok" || durum === "hab" ? 0 : kayip, top7: son7.reduce(function (t, d) { return t + (+g[d] || 0); }, 0) }; });
   return { R: R, gunler: gk, med: med, zaman: INV.zaman };
 }
 function invKarti0(IS, P, IEinv) {
   IEinv = IEinv || {};
   var A = invAnaliz(IS && IS.inv);
   if (!A) return '<div class="card"><h3>' + ikon("alet", "#0d9488", "kucuk") + 'İnverterler</h3><div class="bos">' + (IS && IS.sonSenk ? "İnverter verisi henüz çekilmedi. \"Şimdi çek\" ile alınır (sunucu günde bir kez kendisi de çeker)." : "iSolarCloud bağlantısı kurulunca inverter bazında üretim burada görünür (Ayarlar sekmesi).") + '</div><div style="padding:0 14px 12px"><button class="btn sm" data-ginv="1">Şimdi çek</button></div></div>';
-  var sor = A.R.filter(function (r) { return r.durum !== "ok"; }).sort(function (a, b) { return (a.durum === "kt" ? 0 : 1) - (b.durum === "kt" ? 0 : 1) || b.kayip - a.kayip; }), kw = (((P.K.birimFiyat || 0) - (P.K.skb || 0)) * (P.K.oran1 || 0.9)) || 2;
+  var sor = A.R.filter(function (r) { return r.durum !== "ok"; }).sort(function (a, b) { var o = { kt: 0, hab: 1 }; return (o[a.durum] != null ? o[a.durum] : 2) - (o[b.durum] != null ? o[b.durum] : 2) || b.kayip - a.kayip; }), habY = rol() === "yonetici" || yd("ges"), HM = GES_HAB || {}, kw = (((P.K.birimFiyat || 0) - (P.K.skb || 0)) * (P.K.oran1 || 0.9)) || 2;
   var kayipT = sor.reduce(function (t, r) { return t + r.kayip; }, 0), top7 = A.R.reduce(function (t, r) { return t + r.top7; }, 0);
   var renk = function (v) { return v == null ? "#e2e8f0" : v >= 0.97 ? "#16a34a" : v >= 0.9 ? "#84cc16" : v >= 0.75 ? "#f59e0b" : v >= 0.4 ? "#f97316" : "#dc2626"; };
   var h = '<div class="izgara kpi4">' + kpiK("alet", "#0d9488", "İnverter", A.R.length, A.gunler.length + " günlük veri") + kpiK("onay", sor.length ? "#d97706" : "#16a34a", "Normal çalışan", A.R.length - sor.length, sor.length ? sor.length + " tanesinde sorun" : "hepsi normal") +
     kpiK("asagi", kayipT > 0 ? "#dc2626" : "#16a34a", "Son 7 gün tahmini kayıp", sayi(kayipT) + " kWh", "≈ " + sayi(kayipT * kw) + " TL kira matrahı", kayipT > 0) + kpiK("gunes", "#f59e0b", "Son 7 gün üretim (inverterler)", sayi(top7 / 1000, 1) + " MWh", "veri " + (A.zaman ? tarih(new Date(A.zaman).toISOString()) : "")) + "</div>";
   h += '<div class="card"><h3>' + ikon("liste", sor.length ? "#dc2626" : "#16a34a", "kucuk") + "Dikkat gerektiren inverterler " + '<small style="color:var(--muted);font-weight:500;margin-left:auto">her inverter aynı günkü akranlarının ortancasıyla kıyaslanır</small></h3>' +
-    (sor.map(function (r) { return '<div class="row"><span class="pill" style="' + (r.durum === "kt" ? "background:#fde8e8;color:var(--bad)" : "background:var(--warnbg);color:var(--warn)") + ';margin-right:10px">' + (r.durum === "kt" ? "durdu" : "düşük") + '</span><div class="t"><b class="w">' + esc(r.x.ad) + "</b><small>" + esc(r.msg + (r.x.sn ? " · SN " + r.x.sn : "") + (r.x.model ? " · " + r.x.model : "")) + '</small></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><b style="white-space:nowrap;color:var(--bad)">−' + sayi(r.kayip) + " kWh</b>" + (IEinv[r.x.k] ? '<a href="#isemri/' + IEinv[r.x.k].id + '" style="text-decoration:none">' + iePill(IEinv[r.x.k]) + "</a>" : '<button class="btn sm" data-ie-inv="' + esc(r.x.k) + '">İş emri aç</button>') + "</div></div>"; }).join("") || '<div class="bos" style="color:var(--ok)">Bütün inverterler akranlarıyla uyumlu çalışıyor.</div>') + "</div>";
+    (sor.filter(function (r) { return r.durum === "hab"; }).length ? '<div class="bilgi" style="margin:0 14px 8px">' + sor.filter(function (r) { return r.durum === "hab"; }).length + ' inverterden veri gelmiyor (haberleşme). Bunlar "durdu" ya da kayıp sayılmaz; günlük toplam bu inverterlerin normal payıyla tamamlanır. Kesin üretim ve kira her zaman OSOS sayacından.</div>' : "") +
+    (sor.map(function (r) { return '<div class="row"><span class="pill" style="' + (r.durum === "kt" ? "background:#fde8e8;color:var(--bad)" : r.durum === "hab" ? "background:#e2e8f0;color:#334155" : "background:var(--warnbg);color:var(--warn)") + ';margin-right:10px">' + (r.durum === "kt" ? "durdu" : r.durum === "hab" ? "veri yok" : "düşük") + '</span><div class="t"><b class="w">' + esc(r.x.ad) + "</b><small>" + esc(r.msg + (r.x.sn ? " · SN " + r.x.sn : "") + (r.x.model ? " · " + r.x.model : "")) + '</small></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">' + (r.durum === "hab" ? '<small style="color:var(--muted);white-space:nowrap">kayıp sayılmadı</small>' : '<b style="white-space:nowrap;color:var(--bad)">−' + sayi(r.kayip) + " kWh</b>") +
+      (habY && r.durum === "kt" ? '<button class="btn sm" data-hab="' + esc(r.x.k) + '" data-habad="' + esc(r.x.ad) + '" data-habg="' + esc(r.sifir) + '">Haberleşme sorunu</button>' : "") +
+      (habY && HM[r.x.k] && !HM[r.x.k].bit ? '<button class="btn sm" data-habx="' + esc(r.x.k) + '">Haberleşme düzeldi</button>' : "") + (IEinv[r.x.k] ? '<a href="#isemri/' + IEinv[r.x.k].id + '" style="text-decoration:none">' + iePill(IEinv[r.x.k]) + "</a>" : '<button class="btn sm" data-ie-inv="' + esc(r.x.k) + '">İş emri aç</button>') + "</div></div>"; }).join("") || '<div class="bos" style="color:var(--ok)">Bütün inverterler akranlarıyla uyumlu çalışıyor.</div>') + "</div>";
   var W = Math.max(A.gunler.length, 1);
   h += '<div class="card"><h3>' + ikon("grafik", "#4f46e5", "kucuk") + 'Isı haritası · son ' + A.gunler.length + ' gün <small style="color:var(--muted);font-weight:500;margin-left:auto">yeşil: akranlarıyla aynı · turuncu/kırmızı: düşük · gri: veri yok</small></h3><div class="isiW" style="overflow-x:auto;padding:8px 14px 12px 0"><table class="isiT"><thead><tr><th></th>' +
     A.gunler.map(function (d, i) { return "<th>" + (i % 5 === 0 || i === W - 1 ? +d.slice(6, 8) : "") + "</th>"; }).join("") + "<th>7 gün</th></tr></thead><tbody>" +
@@ -6439,7 +6447,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 95;
+var DS_SURUM = 96;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
@@ -7311,17 +7319,33 @@ function gesBugunMini(k) { if (!k) return; gesVeri().then(function (V) { var C =
 
 /* ---------- GES: gölgeli konumdaki inverterler kendi normaline göre izlenir ---------- */
 var GES_GOLGE = null; /* { invKey: { ad, bas: "YYYY-MM-DD", norm: 0.86 | null } } — fin_ayarlar.ges_ayar.deger.golge */
-function gesGolgeYukle() { return liste("fin_ayarlar", "anahtar = 'ges_ayar'").then(function (L) { var r = L[0]; GES_GOLGE = (r && r.deger && r.deger.golge) || {}; return r; }).catch(function () { if (!GES_GOLGE) GES_GOLGE = {}; }); }
+var GES_HAB = null; /* { invKey: { ad, bas: "YYYY-MM-DD", bit: "YYYY-MM-DD" | null } } — fin_ayarlar.ges_ayar.deger.hab; sunucu senkronda uygular */
+function gesGolgeYukle() { return liste("fin_ayarlar", "anahtar = 'ges_ayar'").then(function (L) { var r = L[0]; GES_GOLGE = (r && r.deger && r.deger.golge) || {}; GES_HAB = (r && r.deger && r.deger.hab) || {}; return r; }).catch(function () { if (!GES_GOLGE) GES_GOLGE = {}; }); }
 function gesGolgeKaydet(G) { return liste("fin_ayarlar", "anahtar = 'ges_ayar'").then(function (L) { var r = L[0], d = Object.assign({}, (r && r.deger) || {}, { golge: G }); GES_GOLGE = G;
   return r ? api("/api/collections/fin_ayarlar/records/" + r.id, { method: "PATCH", body: { deger: d } }) : api("/api/collections/fin_ayarlar/records", { method: "POST", body: { anahtar: "ges_ayar", deger: d } }); }); }
 setTimeout(function () { if (typeof TOK !== "undefined" && TOK && GES_GOLGE === null) gesGolgeYukle(); }, 0);
+function gesHabKaydet(H) { return liste("fin_ayarlar", "anahtar = 'ges_ayar'").then(function (L) { var r = L[0], d = Object.assign({}, (r && r.deger) || {}, { hab: H }); GES_HAB = H;
+  return r ? api("/api/collections/fin_ayarlar/records/" + r.id, { method: "PATCH", body: { deger: d } }) : api("/api/collections/fin_ayarlar/records", { method: "POST", body: { anahtar: "ges_ayar", deger: d } }); }).then(function () { toast("Kaydedildi, iSolarCloud verisi yeniden işleniyor…"); return api("/api/dsolar/isc-senk", { method: "POST", body: {} }); }); }
+document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-hab],[data-habx]"); if (!b) return; e.preventDefault(); var H = Object.assign({}, GES_HAB || {}), bitti = function () { location.reload(); };
+  if (b.dataset.habx) { var k = b.dataset.habx; if (!H[k]) return; H[k] = Object.assign({}, H[k], { bit: bugun() }); b.disabled = true; gesHabKaydet(H).then(bitti).catch(hata); return; }
+  var g0 = gunSonra(-Math.max(1, +b.dataset.habg || 1)), bas = prompt((b.dataset.habad || "İnverter") + " için haberleşme sorunu hangi günden beri var? (YYYY-AA-GG)\nBu tarihten sonra veri yeniden gelene kadar inverter \"durdu\" sayılmaz, günlük toplam normal payıyla tamamlanır.", g0);
+  if (!bas || !/^\d{4}-\d{2}-\d{2}$/.test(bas.trim())) return; H[b.dataset.hab] = { ad: b.dataset.habad || "", bas: bas.trim(), bit: null, kim: (BEN && (BEN.name || BEN.email)) || "" }; b.disabled = true; gesHabKaydet(H).then(bitti).catch(hata); });
+/* OSOS / yük profili ile iSolarCloud aynı günlerde normal orandan %8'den fazla ayrışıyorsa uyar (son 10 karşılaştırılabilir gün) */
+function gesOsosFark(G, oran) {
+  if (!oran) return null; var R = [];
+  G.slice().sort(function (x, y) { return x.donem < y.donem ? -1 : 1; }).forEach(function (g) { var O = g.osGun || {}, Y = g.ypGun || {}, I = g.iscGun || {};
+    for (var d = 1; d <= 31; d++) { var dd = String(d).padStart(2, "0"), o = O[d] != null ? +O[d] : Y[d] != null ? +Y[d] : null, v = +I[dd]; if (o == null || !(o > 1000) || !(v > 1000)) continue;
+      R.push({ t: g.donem + "-" + dd, f: o / (v * oran) - 1 }); } });
+  R = R.slice(-10); var S = R.filter(function (x) { return Math.abs(x.f) > 0.08; }); if (S.length < 2) return null; var s = S[S.length - 1];
+  return ["uy", "OSOS ile izleme (iSolarCloud) son " + R.length + " karşılaştırmanın " + S.length + "'inde normalden farklı; en son " + tarih(s.t) + " sayaç %" + sayi(Math.abs(s.f) * 100) + (s.f > 0 ? " fazla" : " az") + " gösteriyor. " + (s.f > 0 ? "Bazı inverterlerden veri gelmiyor olabilir (haberleşme)." : "Sayaç verisi eksik ya da kayıp olabilir; kontrol et."), "uretim"];
+}
 function gesOrtanca(A) { A = A.filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }); return A.length ? A[Math.floor(A.length / 2)] : null; }
 function invAnaliz(INV) { var A = invAnaliz0(INV); if (!A) return A; if (GES_GOLGE === null && typeof TOK !== "undefined" && TOK) gesGolgeYukle(); var GG = GES_GOLGE || {}, b = bugun(), son7 = A.gunler.slice(-7), mxM = A.gunler.reduce(function (m, d) { return Math.max(m, +A.med[d] || 0); }, 0), aydin = son7.filter(function (d) { return (+A.med[d] || 0) >= mxM * 0.35; }); /* bulutlu günler sayılmaz: gölge/eğim düşük ışıkta oranı bozar */
   A.R.forEach(function (r) { var g = GG[r.x.k];
     if (!g) return;
     var once = A.gunler.slice(0, -7), tum = gesOrtanca((once.length >= 7 ? once : A.gunler).map(function (d) { var v = r.r[d]; return v != null && v > 0.05 ? v : null; })), norm = tum, /* kendi normali: son haftadan önceki günlerin ortancası (mevsimle birlikte yavaşça kayar) */ gecen = Math.round((new Date(b) - new Date(g.bas || b)) / 864e5);
     r.golge = true; r.norm = norm; r.izlemeKalan = Math.max(0, 30 - gecen); r.izleme = r.izlemeKalan > 0; r.normHesap = tum; r.eskiMsg = r.msg;
-    if (r.durum === "kt" || !norm) return; /* durduysa her zaman uyar */
+    if (r.durum === "kt" || r.durum === "hab" || !norm) return; /* durduysa / haberleşme yoksa olduğu gibi kalır */
     var rel7 = r.m7 != null ? r.m7 / norm : null, dusuk = aydin.filter(function (d) { var v = r.r[d]; return v != null && v < norm * 0.6; }).length; r.rel7 = rel7;
     var not = "gölgeli konum · kendi normali akranlarının %" + Math.round(norm * 100) + "'i" + (r.izleme ? " (izleme: " + r.izlemeKalan + " gün kaldı)" : "");
     if (r.izleme && dusuk < 2) { r.durum = "ok"; r.msg = not; } /* izleme döneminde yalnız durma/kesinti uyarır */
@@ -7951,7 +7975,7 @@ function gbInvDetay(k) { var V = GB.V; if (!V || !V.A) return; var M = gbModel(V
     '<h4>Günlük üretim · son ' + gun.length + ' gün</h4>' + gr + '<small class="gbNot">Koyu: bu inverter · gri: aynı günkü akran ortancası. Kırmızı = akranlarının %60 altı.</small>' +
     "<h4>İş emirleri</h4>" + (IE.length ? IE.map(function (o) { return '<a class="gbSat" href="#isemri/' + o.id + '"><span class="gbT"><b>' + esc(o.ieNo + " · " + o.baslik) + "</b><small>" + esc(tarih(o.tarih) + " · " + (o.ieDurum || "Açık") + (o.kayipKwh ? " · açılışta " + sayi(o.kayipKwh) + " kWh kayıp" : "")) + "</small></span>" + gbI("ileri", "k") + "</a>"; }).join("") : '<small class="gbNot">Bu inverter için iş emri yok.</small>') +
     "<h4>Arıza ve bakım geçmişi</h4>" + (OL.length ? OL.map(function (o) { return '<div class="gbSat"><span class="gbT"><b>' + esc(o.baslik) + "</b><small>" + esc(tarih(o.tarih) + " · " + (o.tur || "") + (o.durum ? " · " + o.durum : "")) + "</small></span></div>"; }).join("") : '<small class="gbNot">Kayıt yok.</small>') +
-    '<div class="gbPdA">' + (r.durum !== "ok" && !IE.filter(ieAcikMi).length && document.querySelector('[data-ie-inv="' + k + '"]') ? '<button class="btn pri" id="gbIeA">İş emri aç</button>' : "") + '<small class="gbNot">' + esc((r.x.sn ? "SN " + r.x.sn : "") + (r.x.model ? " · " + r.x.model : "")) + "</small></div></div>", "gbPnl");
+    '<div class="gbPdA">' + (r.durum !== "ok" && !IE.filter(ieAcikMi).length && document.querySelector('[data-ie-inv="' + k + '"]') ? '<button class="btn pri" id="gbIeA">İş emri aç</button>' : "") + ((rol() === "yonetici" || yd("ges")) && r.durum === "kt" ? '<button class="btn sm" data-hab="' + esc(k) + '" data-habad="' + esc(r.x.ad) + '" data-habg="' + esc(r.sifir || 1) + '">Haberleşme sorunu (inverter çalışıyor)</button>' : "") + ((rol() === "yonetici" || yd("ges")) && GES_HAB && GES_HAB[k] && !GES_HAB[k].bit ? '<button class="btn sm" data-habx="' + esc(k) + '">Haberleşme düzeldi</button>' : "") + '<small class="gbNot">' + esc((r.x.sn ? "SN " + r.x.sn : "") + (r.x.model ? " · " + r.x.model : "")) + "</small></div></div>", "gbPnl");
   var ba = $("gbIeA"); if (ba) ba.onclick = function () { panelKapat(); var x = document.querySelector('[data-ie-inv="' + k + '"]'); if (x) x.click(); }; }
 
 /* ---------- GENEL ---------- */

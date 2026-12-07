@@ -37,6 +37,49 @@ function invSenk(A, rec, ps, eski) {
   return { zaman: Date.now(), liste: L.map(function (x) { return { k: x.ps_key, ad: x.device_name || x.device_sn || x.ps_key, sn: x.device_sn || "", model: x.device_model_code || "", ariza: x.dev_fault_status, durum: x.dev_status }; }), gun: gun };
 }
 function bugunTR() { return new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); }
+// Haberleşme kopukluğu: inverter çalışıyor ama iSolarCloud'a veri gelmiyor. Santral günlük toplamı (p83022) yalnız veri gönderen
+// inverterlerden oluştuğu için o günler eksik görünür. Kopuk inverter-günleri bulunur ve günlük toplam, kopukların normal payıyla tamamlanır.
+// Kopuk sayılan: (a) iSolarCloud'da şu an çevrimdışı (dev_status 0) olup son günlerde verisi olmayan inverter, (b) elle işaretlenen
+// (GES › İnverterler › "Haberleşme sorunu"; başlangıç gününden itibaren veri yeniden gelene kadar, bitiş verildiyse o güne kadar).
+// Gerçekten duran ama çevrimiçi inverter (üretimi 0 bildiren) kopuk sayılmaz: kayıp olarak görünmeye devam eder.
+function habHesap(INV, HAB) {
+  HAB = HAB || {}; if (!INV || !INV.liste || !INV.liste.length) return { hab: {}, pay: {} };
+  var snVar = INV.liste.some(function (x) { return x.sn; }), L = INV.liste.filter(function (x) { return !/sil\s*$|silin|deleted/i.test(String(x.ad || "")) && (!snVar || x.sn); }), G = INV.gun || {}, n = L.length;
+  var yok = function (v) { return v == null || v === "" || isNaN(+v) || +v <= 0.01; };
+  var gS = {}; L.forEach(function (x) { Object.keys(G[x.k] || {}).forEach(function (d) { gS[d] = 1; }); });
+  var gunler = Object.keys(gS).sort(), gecerli = {};
+  gunler.forEach(function (d) { var c = L.filter(function (x) { return !yok((G[x.k] || {})[d]); }).length; if (c >= Math.ceil(n * 0.4)) gecerli[d] = 1; });
+  // her inverterin normal payı: herkesin veri gönderdiği günlerdeki payının ortancası
+  var tam = gunler.filter(function (d) { return gecerli[d] && L.every(function (x) { return !yok((G[x.k] || {})[d]); }); }), pay = {};
+  L.forEach(function (x) { var A = tam.map(function (d) { var t = L.reduce(function (s, y) { return s + +G[y.k][d]; }, 0); return t > 0 ? +G[x.k][d] / t : null; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }); pay[x.k] = A.length >= 3 ? A[Math.floor(A.length / 2)] : 1 / n; });
+  var pt = L.reduce(function (s, x) { return s + pay[x.k]; }, 0); L.forEach(function (x) { pay[x.k] = pay[x.k] / pt; });
+  var hab = {};
+  L.forEach(function (x) { var g = G[x.k] || {}, S = {};
+    if (String(x.durum) === "0") { for (var i = gunler.length - 1; i >= 0; i--) { var d = gunler[i]; if (!gecerli[d]) continue; if (yok(g[d])) S[d] = 1; else break; } }
+    var m = HAB[x.k]; if (m && m.bas) { var bas = String(m.bas).replace(/-/g, "").slice(0, 8), bit = m.bit ? String(m.bit).replace(/-/g, "").slice(0, 8) : null;
+      for (var j = 0; j < gunler.length; j++) { var e = gunler[j]; if (e < bas || !gecerli[e]) continue; if (bit && e > bit) break; if (yok(g[e])) S[e] = 1; else if (!bit) break; } }
+    var D = Object.keys(S).sort(); if (D.length) hab[x.k] = D; });
+  var P = {}; Object.keys(hab).forEach(function (k) { var ad = (L.filter(function (x) { return x.k === k; })[0] || {}).ad || k; hab[k].forEach(function (d) { P[d] = P[d] || { p: 0, inv: [] }; P[d].p += pay[k]; P[d].inv.push(ad); }); });
+  Object.keys(P).forEach(function (d) { P[d].p = Math.round(P[d].p * 1000) / 1000; if (P[d].p >= 0.6) P[d].kapsam = "fazla"; }); /* yarıdan çoğu yoksa tahmin güvenilmez: düzeltilmez */
+  return { hab: hab, pay: P, gunler: gunler };
+}
+// düzeltmeyi ges_aylik.iscGun'a uygular; ham değer iscEk'te saklanır, düzeltme kalkınca ham değer geri yazılır
+function habYaz(app, S, yeniGun) {
+  if (!S.gunler || !S.gunler.length) return 0;
+  var ilk = S.gunler[0], son = S.gunler[S.gunler.length - 1], aylar = {}, say = 0;
+  S.gunler.forEach(function (d) { aylar[d.slice(0, 4) + "-" + d.slice(4, 6)] = 1; });
+  Object.keys(aylar).forEach(function (ay) { var g; try { g = app.findFirstRecordByFilter("ges_aylik", "donem = {:d}", { d: ay }); } catch (e) { return; }
+    var oku = function (a) { var o = {}; try { o = JSON.parse(g.getString(a) || "{}") || {}; } catch (e) { o = {}; } return Array.isArray(o) || typeof o !== "object" ? {} : o; };
+    var I = oku("iscGun"), E = oku("iscEk"), degisti = false;
+    for (var gn = 1; gn <= 31; gn++) { var dd = String(gn).padStart(2, "0"), d = ay.replace("-", "") + dd; if (d < ilk || d > son) continue;
+      var ham = yeniGun[ay + "-" + dd] ? I[dd] : (E[dd] ? E[dd].ham : I[dd]); if (ham == null || ham === "") continue; ham = +ham;
+      var p = S.pay[d];
+      if (p && !p.kapsam && p.p > 0) { var v = Math.round(ham / (1 - p.p) * 100) / 100; if (I[dd] !== v || !E[dd] || E[dd].pay !== p.p) { I[dd] = v; E[dd] = { ham: ham, pay: p.p, inv: p.inv }; degisti = true; } say++; }
+      else if (E[dd]) { I[dd] = ham; delete E[dd]; degisti = true; } }
+    if (degisti) { g.set("iscGun", I); g.set("iscEk", E); app.save(g); } });
+  return say;
+}
+function habAyar(app) { try { var r = app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_ayar'"), d = JSON.parse(r.getString("deger") || "{}") || {}; return d.hab || {}; } catch (e) { return {}; } }
 function senk(app, zorla) {
   var rec; try { rec = app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); } catch (e) { return { durum: "kurulmadi", mesaj: "iSolarCloud bağlantısı kurulmadı" }; }
   var A = { appkey: rec.getString("appkey"), secret: rec.getString("secret"), user: rec.getString("kullanici"), pass: rec.getString("sifre"), gw: rec.getString("gw") || "" };
@@ -72,8 +115,12 @@ function senk(app, zorla) {
     // inverterler: liste ve son 35 günün günlük üretimi (p1), 90 gün saklanır; saatte bir değil günde bir kez yeter
     try { var invEski = {}; try { invEski = JSON.parse(rec.getString("inv") || "{}") || {}; } catch (e) { invEski = {}; }
       if (zorla || !invEski.zaman || Date.now() - invEski.zaman > 20 * 3600e3) rec.set("inv", invSenk(A, rec, ps, invEski)); } catch (e) { console.log("inverter senk hatası", e); }
+    // haberleşme kopukluğu düzeltmesi (her senkronda; yeni çekilen günlerin ham değeri iscGun'dadır)
+    try { var INV = JSON.parse(rec.getString("inv") || "{}") || {}, S = habHesap(INV, habAyar(app)), yg = {};
+      Object.keys(yeni).forEach(function (ay) { Object.keys(yeni[ay].isc).forEach(function (gg) { yg[ay + "-" + gg] = 1; }); });
+      if (INV.liste) { INV.hab = S.hab; INV.habPay = S.pay; rec.set("inv", INV); habYaz(app, S, yg); } } catch (e) { console.log("haberleşme düzeltme hatası", e); }
     rec.set("sonSenk", new Date().toISOString()); rec.set("hata", ""); app.save(rec);
     return { durum: "tamam", mesaj: Object.keys(yeni).length + " ay güncellendi", sonGun: sonGun };
   } catch (e) { rec.set("hata", String((e && e.message) || e)); rec.set("sonDeneme", new Date().toISOString()); try { app.save(rec); } catch (e2) {} return { durum: "hata", mesaj: String((e && e.message) || e) }; }
 }
-module.exports = { senk: senk };
+module.exports = { senk: senk, habHesap: habHesap, habYaz: habYaz };
