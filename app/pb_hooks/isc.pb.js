@@ -18,3 +18,31 @@ routerAdd("POST", "/api/dsolar/isc-ayar", (e) => {
   $app.save(r);
   return e.json(200, { tamam: true });
 }, $apis.requireAuth("users"));
+// Sahadan durma sebebi: GES düzenleme yetkisi olan (yönetici ya da GES "d") inverter için sebep seçer/kapatır.
+// Kayıt fin_ayarlar.ges_ayar.deger.hab altında tutulur, olay defterine de yazılır; ardından sınıflandırma ve düzeltme yeniden uygulanır.
+routerAdd("POST", "/api/dsolar/ges-sebep", (e) => {
+  const a = e.auth;
+  if (!a || !a.getBool("aktif") || (a.getString("rol") !== "yonetici" && a.getString("y_ges") !== "d")) return e.json(403, { mesaj: "GES düzenleme yetkisi gerekli" });
+  const L = require(`${__hooks}/isc_lib.js`), b = e.requestInfo().body || {}, k = String(b.inv || "").trim(), kim = a.getString("name") || a.getString("email");
+  const tarihOk = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ""));
+  if (!k) return e.json(400, { mesaj: "İnverter seçilmedi" });
+  let r; try { r = $app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_ayar'"); } catch (x) { r = new Record($app.findCollectionByNameOrId("fin_ayarlar")); r.set("anahtar", "ges_ayar"); }
+  let d = {}; try { d = JSON.parse(r.getString("deger") || "{}") || {}; } catch (x) { d = {}; }
+  const H = L.habListe(d.hab || {}), liste = H[k] || [], bugun = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  let olayBaslik = "", olayTur = "Arıza", olayKapat = false;
+  if (b.kapat) { const ac = liste.filter((m) => !m.bit).pop(); if (!ac) return e.json(400, { mesaj: "Açık sebep kaydı yok" }); ac.bit = tarihOk(b.bit) ? b.bit : bugun; ac.kapatan = kim; olayBaslik = (b.ad || k) + ": " + (L.SEBEP[ac.sebep] || ac.sebep) + " sona erdi"; olayKapat = ac.olay; }
+  else {
+    if (!L.SEBEP[b.sebep] || b.sebep === "durdu") return e.json(400, { mesaj: "Sebep geçersiz" });
+    if (!tarihOk(b.bas)) return e.json(400, { mesaj: "Başlangıç tarihi geçersiz" });
+    liste.forEach((m) => { if (!m.bit) m.bit = b.bas; }); /* yeni sebep öncekini kapatır */
+    const m = { sebep: b.sebep, bas: b.bas, bit: tarihOk(b.bit) ? b.bit : null, not: String(b.not || "").slice(0, 500), kim: kim, t: new Date().toISOString(), ad: String(b.ad || "").slice(0, 80) };
+    try { const oc = $app.findCollectionByNameOrId("ges_olaylar"), o = new Record(oc);
+      o.set("tarih", b.bas + " 12:00:00.000Z"); o.set("tur", { sebeke: "Şebeke kesintisi", bakim: "Bakım", diger: "Diğer" }[b.sebep] || "Arıza");
+      o.set("baslik", ((b.ad || k) + ": " + L.SEBEP[b.sebep]).slice(0, 200)); o.set("cihaz", String(b.ad || k).slice(0, 120)); o.set("aciklama", ("Sahadan bildirildi (" + kim + ")" + (m.not ? ": " + m.not : "")).slice(0, 3000));
+      o.set("durum", m.bit ? "Kapandı" : "Açık"); if (m.bit) o.set("kapanis", m.bit + " 12:00:00.000Z"); o.set("sorumlu", kim.slice(0, 120)); $app.save(o); m.olay = o.id; } catch (x) { console.log("olay yazılamadı", x); }
+    liste.push(m); }
+  H[k] = liste; d.hab = H; r.set("deger", d); $app.save(r);
+  if (olayKapat) { try { const o = $app.findRecordById("ges_olaylar", olayKapat); o.set("durum", "Kapandı"); o.set("kapanis", (tarihOk(b.bit) ? b.bit : bugun) + " 12:00:00.000Z"); $app.save(o); } catch (x) {} }
+  let S = null; try { const rec = $app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); S = L.habUygula($app, rec, {}); $app.save(rec); } catch (x) { console.log("sebep uygulanamadı", x); }
+  return e.json(200, { tamam: true, duzeltilenGun: S ? Object.keys(S.pay).length : 0 });
+}, $apis.requireAuth("users"));

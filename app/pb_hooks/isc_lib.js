@@ -37,32 +37,55 @@ function invSenk(A, rec, ps, eski) {
   return { zaman: Date.now(), liste: L.map(function (x) { return { k: x.ps_key, ad: x.device_name || x.device_sn || x.ps_key, sn: x.device_sn || "", model: x.device_model_code || "", ariza: x.dev_fault_status, durum: x.dev_status }; }), gun: gun };
 }
 function bugunTR() { return new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); }
-// Haberleşme kopukluğu: inverter çalışıyor ama iSolarCloud'a veri gelmiyor. Santral günlük toplamı (p83022) yalnız veri gönderen
-// inverterlerden oluştuğu için o günler eksik görünür. Kopuk inverter-günleri bulunur ve günlük toplam, kopukların normal payıyla tamamlanır.
-// Kopuk sayılan: (a) iSolarCloud'da şu an çevrimdışı (dev_status 0) olup son günlerde verisi olmayan inverter, (b) elle işaretlenen
-// (GES › İnverterler › "Haberleşme sorunu"; başlangıç gününden itibaren veri yeniden gelene kadar, bitiş verildiyse o güne kadar).
-// Gerçekten duran ama çevrimiçi inverter (üretimi 0 bildiren) kopuk sayılmaz: kayıp olarak görünmeye devam eder.
-function habHesap(INV, HAB) {
-  HAB = HAB || {}; if (!INV || !INV.liste || !INV.liste.length) return { hab: {}, pay: {} };
+// İnverter-gün sınıflandırması: veri yok / üretim 0 olan inverter-günleri için sebep belirlenir.
+//  t: "hab" = haberleşme (inverter çalışıyor; kayıp yok, santral günlük toplamı inverterin normal payıyla tamamlanır)
+//     "dur" = gerçekten durdu (kayıp kesin; s = sebep), "bek" = sebep bekleniyor (olası kayıp; düzeltme yapılmaz)
+//  Öncelik: (1) sahadan elle seçilen sebep, (2) sayaç kıyası (OSOS / yük profili / ARiL günlük üretimi iSolarCloud'daki eksik payı
+//  gösteriyor mu), (3) çevrimdışı inverterin sayaç verisi henüz yoksa "bek". Çevrimiçi olup 0 bildiren inverter zaten "durdu"dur;
+//  açık iSolarCloud alarmı varsa sebebi alarmdır.
+var SEBEP = { haberlesme: "haberleşme arızası (inverter çalışıyor)", ariza: "inverter arızası", salter: "şalter attı / kapatıldı", sebeke: "şebeke kesintisi", bakim: "planlı bakım", diger: "diğer", durdu: "durdu (sayaç teyitli)" };
+function habListe(H) { var o = {}; Object.keys(H || {}).forEach(function (k) { var v = H[k]; o[k] = (Array.isArray(v) ? v : v ? [v] : []).map(function (e) { return Object.assign({ sebep: "haberlesme" }, e); }); }); return o; }
+function habHesap(INV, HAB, MET, ALARM) {
+  HAB = habListe(HAB); MET = MET || {}; var bos = { hab: {}, pay: {}, hs: {}, gunler: [] };
+  if (!INV || !INV.liste || !INV.liste.length) return bos;
   var snVar = INV.liste.some(function (x) { return x.sn; }), L = INV.liste.filter(function (x) { return !/sil\s*$|silin|deleted/i.test(String(x.ad || "")) && (!snVar || x.sn); }), G = INV.gun || {}, n = L.length;
   var yok = function (v) { return v == null || v === "" || isNaN(+v) || +v <= 0.01; };
   var gS = {}; L.forEach(function (x) { Object.keys(G[x.k] || {}).forEach(function (d) { gS[d] = 1; }); });
   var gunler = Object.keys(gS).sort(), gecerli = {};
   gunler.forEach(function (d) { var c = L.filter(function (x) { return !yok((G[x.k] || {})[d]); }).length; if (c >= Math.ceil(n * 0.4)) gecerli[d] = 1; });
-  // her inverterin normal payı: herkesin veri gönderdiği günlerdeki payının ortancası
   var tam = gunler.filter(function (d) { return gecerli[d] && L.every(function (x) { return !yok((G[x.k] || {})[d]); }); }), pay = {};
   L.forEach(function (x) { var A = tam.map(function (d) { var t = L.reduce(function (s, y) { return s + +G[y.k][d]; }, 0); return t > 0 ? +G[x.k][d] / t : null; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }); pay[x.k] = A.length >= 3 ? A[Math.floor(A.length / 2)] : 1 / n; });
   var pt = L.reduce(function (s, x) { return s + pay[x.k]; }, 0); L.forEach(function (x) { pay[x.k] = pay[x.k] / pt; });
-  var hab = {};
-  L.forEach(function (x) { var g = G[x.k] || {}, S = {};
-    if (String(x.durum) === "0") { for (var i = gunler.length - 1; i >= 0; i--) { var d = gunler[i]; if (!gecerli[d]) continue; if (yok(g[d])) S[d] = 1; else break; } }
-    var m = HAB[x.k]; if (m && m.bas) { var bas = String(m.bas).replace(/-/g, "").slice(0, 8), bit = m.bit ? String(m.bit).replace(/-/g, "").slice(0, 8) : null;
-      for (var j = 0; j < gunler.length; j++) { var e = gunler[j]; if (e < bas || !gecerli[e]) continue; if (bit && e > bit) break; if (yok(g[e])) S[e] = 1; else if (!bit) break; } }
-    var D = Object.keys(S).sort(); if (D.length) hab[x.k] = D; });
-  var P = {}; Object.keys(hab).forEach(function (k) { var ad = (L.filter(function (x) { return x.k === k; })[0] || {}).ad || k; hab[k].forEach(function (d) { P[d] = P[d] || { p: 0, inv: [] }; P[d].p += pay[k]; P[d].inv.push(ad); }); });
-  Object.keys(P).forEach(function (d) { P[d].p = Math.round(P[d].p * 1000) / 1000; if (P[d].p >= 0.6) P[d].kapsam = "fazla"; }); /* yarıdan çoğu yoksa tahmin güvenilmez: düzeltilmez */
-  return { hab: hab, pay: P, gunler: gunler };
+  // sayaç / iSolarCloud normal oranı: herkesin veri gönderdiği günlerin ortancası
+  var Rr = tam.filter(function (d) { return MET[d] && MET[d].o > 1000 && MET[d].h > 1000; }).map(function (d) { return MET[d].o / MET[d].h; }).sort(function (a, b) { return a - b; }), oran = Rr.length >= 2 ? Rr[Math.floor(Rr.length / 2)] : null;
+  var hs = {}, ata = function (k, d, v) { (hs[k] = hs[k] || {})[d] = v; };
+  // 1) elle seçilen sebepler: başlangıçtan itibaren inverter yeniden üretene kadar (bitiş verildiyse o güne kadar)
+  L.forEach(function (x) { var g = G[x.k] || {}; (HAB[x.k] || []).forEach(function (m) { if (!m.bas) return; var bas = String(m.bas).replace(/-/g, "").slice(0, 8), bit = m.bit ? String(m.bit).replace(/-/g, "").slice(0, 8) : null;
+    for (var j = 0; j < gunler.length; j++) { var e = gunler[j]; if (e < bas || !gecerli[e]) continue; if (bit && e > bit) break; if (yok(g[e])) ata(x.k, e, { t: m.sebep === "haberlesme" ? "hab" : "dur", s: m.sebep, k: "elle", kim: m.kim || "" }); else if (!bit) break; } }); });
+  // 2) çevrimdışı inverterin son kesintisiz veri-yok günleri
+  var cevDisi = {}, cevIci = {}; L.forEach(function (x) { var g = G[x.k] || {}, H = String(x.durum) === "0" ? cevDisi : cevIci; for (var i = gunler.length - 1; i >= 0; i--) { var d = gunler[i]; if (!gecerli[d]) continue; if (yok(g[d])) (H[x.k] = H[x.k] || {})[d] = 1; else break; } });
+  // 3) sayaç kıyası: her gün için eksik inverterlerin ne kadarının sayaçta göründüğü
+  gunler.forEach(function (d) { if (!gecerli[d]) return; var eks = L.filter(function (x) { return yok((G[x.k] || {})[d]); }); if (!eks.length) return;
+    var P = 0, Ph = 0, U = [], Up = 0; eks.forEach(function (x) { P += pay[x.k]; var v = hs[x.k] && hs[x.k][d]; if (v) { if (v.t === "hab") Ph += pay[x.k]; } else if (!(cevIci[x.k] && cevIci[x.k][d])) { U.push(x); Up += pay[x.k]; } }); /* çevrimiçi olup şu an 0 bildiren inverter gerçekten durmuştur: sayaçla tartılmaz */
+    var m = MET[d], karar = null;
+    if (U.length && oran && m && m.o > 1000 && m.h > 0 && Up >= 0.04 && P < 0.6) { var q = 1 - oran * m.h / m.o, z = (q - Ph) / Up; karar = z >= 0.6 ? "hab" : z <= 0.4 ? "dur" : null; }
+    U.forEach(function (x) { if (karar) ata(x.k, d, { t: karar, s: karar === "hab" ? "haberlesme" : "durdu", k: "sayac" }); else if (cevDisi[x.k] && cevDisi[x.k][d]) ata(x.k, d, { t: "bek", s: "", k: "" }); }); });
+  // çevrimiçi ama 0 bildiren inverter: açık iSolarCloud alarmı varsa sebebi o
+  var al = {}; (ALARM || []).forEach(function (a) { if (a && a.cihaz && a.durum !== 4 && a.durum !== 9 && !a.bit) al[String(a.cihaz).trim()] = a.ad || ("alarm " + a.kod); });
+  var alarm = {}; L.forEach(function (x) { if (al[String(x.ad).trim()]) alarm[x.k] = al[String(x.ad).trim()]; });
+  var hab = {}, P2 = {}; Object.keys(hs).forEach(function (k) { var ad = (L.filter(function (x) { return x.k === k; })[0] || {}).ad || k; Object.keys(hs[k]).forEach(function (d) { if (hs[k][d].t !== "hab") return; (hab[k] = hab[k] || []).push(d); P2[d] = P2[d] || { p: 0, inv: [] }; P2[d].p += pay[k]; P2[d].inv.push(ad); }); });
+  Object.keys(hab).forEach(function (k) { hab[k].sort(); });
+  Object.keys(P2).forEach(function (d) { P2[d].p = Math.round(P2[d].p * 1000) / 1000; if (P2[d].p >= 0.6) P2[d].kapsam = "fazla"; });
+  return { hab: hab, pay: P2, hs: hs, alarm: alarm, oran: oran, gunler: gunler };
 }
+// sayaç günlük üretimi (OSOS > yük profili > ARiL) ve ham iSolarCloud toplamı: { YYYYMMDD: { o, h } }
+function metOku(app, gunler) { var M = {}, aylar = {}; (gunler || []).forEach(function (d) { aylar[d.slice(0, 4) + "-" + d.slice(4, 6)] = 1; });
+  Object.keys(aylar).forEach(function (ay) { var g; try { g = app.findFirstRecordByFilter("ges_aylik", "donem = {:d}", { d: ay }); } catch (e) { return; }
+    var oku = function (a) { var o = {}; try { o = JSON.parse(g.getString(a) || "{}") || {}; } catch (e) { o = {}; } return Array.isArray(o) || typeof o !== "object" ? {} : o; };
+    var O = oku("osGun"), Y = oku("ypGun"), A = oku("arilGun"), I = oku("iscGun"), E = oku("iscEk");
+    for (var gn = 1; gn <= 31; gn++) { var dd = String(gn).padStart(2, "0"), k = String(gn), ar = A[ay + "-" + dd], o = O[k] != null ? +O[k] : O[dd] != null ? +O[dd] : Y[k] != null ? +Y[k] : Y[dd] != null ? +Y[dd] : ar && ar.vo !== 0 && ar.tn !== 0 && ar.av != null ? +ar.av : null, h = E[dd] ? +E[dd].ham : I[dd] != null && I[dd] !== "" ? +I[dd] : null;
+      if (o != null && h != null) M[ay.replace("-", "") + dd] = { o: o, h: h }; } });
+  return M; }
 // düzeltmeyi ges_aylik.iscGun'a uygular; ham değer iscEk'te saklanır, düzeltme kalkınca ham değer geri yazılır
 function habYaz(app, S, yeniGun) {
   if (!S.gunler || !S.gunler.length) return 0;
@@ -80,6 +103,10 @@ function habYaz(app, S, yeniGun) {
   return say;
 }
 function habAyar(app) { try { var r = app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_ayar'"), d = JSON.parse(r.getString("deger") || "{}") || {}; return d.hab || {}; } catch (e) { return {}; } }
+// iSolarCloud'a gitmeden sınıflandırmayı ve düzeltmeyi yeniden uygular (elle sebep girilince, OSOS yüklenince)
+function habUygula(app, rec, yg) { var INV = JSON.parse(rec.getString("inv") || "{}") || {}; if (!INV.liste) return null; var al = []; try { al = JSON.parse(rec.getString("alarm") || "[]") || []; } catch (e) { al = []; }
+  var gS = {}; Object.keys(INV.gun || {}).forEach(function (k) { Object.keys(INV.gun[k] || {}).forEach(function (d) { gS[d] = 1; }); });
+  var S = habHesap(INV, habAyar(app), metOku(app, Object.keys(gS)), al); INV.hab = S.hab; INV.habPay = S.pay; INV.hs = S.hs; INV.alarmSebep = S.alarm; rec.set("inv", INV); habYaz(app, S, yg || {}); return S; }
 function senk(app, zorla) {
   var rec; try { rec = app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); } catch (e) { return { durum: "kurulmadi", mesaj: "iSolarCloud bağlantısı kurulmadı" }; }
   var A = { appkey: rec.getString("appkey"), secret: rec.getString("secret"), user: rec.getString("kullanici"), pass: rec.getString("sifre"), gw: rec.getString("gw") || "" };
@@ -116,11 +143,9 @@ function senk(app, zorla) {
     try { var invEski = {}; try { invEski = JSON.parse(rec.getString("inv") || "{}") || {}; } catch (e) { invEski = {}; }
       if (zorla || !invEski.zaman || Date.now() - invEski.zaman > 20 * 3600e3) rec.set("inv", invSenk(A, rec, ps, invEski)); } catch (e) { console.log("inverter senk hatası", e); }
     // haberleşme kopukluğu düzeltmesi (her senkronda; yeni çekilen günlerin ham değeri iscGun'dadır)
-    try { var INV = JSON.parse(rec.getString("inv") || "{}") || {}, S = habHesap(INV, habAyar(app)), yg = {};
-      Object.keys(yeni).forEach(function (ay) { Object.keys(yeni[ay].isc).forEach(function (gg) { yg[ay + "-" + gg] = 1; }); });
-      if (INV.liste) { INV.hab = S.hab; INV.habPay = S.pay; rec.set("inv", INV); habYaz(app, S, yg); } } catch (e) { console.log("haberleşme düzeltme hatası", e); }
+    try { var yg = {}; Object.keys(yeni).forEach(function (ay) { Object.keys(yeni[ay].isc).forEach(function (gg) { yg[ay + "-" + gg] = 1; }); }); habUygula(app, rec, yg); } catch (e) { console.log("haberleşme düzeltme hatası", e); }
     rec.set("sonSenk", new Date().toISOString()); rec.set("hata", ""); app.save(rec);
     return { durum: "tamam", mesaj: Object.keys(yeni).length + " ay güncellendi", sonGun: sonGun };
   } catch (e) { rec.set("hata", String((e && e.message) || e)); rec.set("sonDeneme", new Date().toISOString()); try { app.save(rec); } catch (e2) {} return { durum: "hata", mesaj: String((e && e.message) || e) }; }
 }
-module.exports = { senk: senk, habHesap: habHesap, habYaz: habYaz };
+module.exports = { senk: senk, habHesap: habHesap, habYaz: habYaz, habUygula: habUygula, habListe: habListe, SEBEP: SEBEP };
