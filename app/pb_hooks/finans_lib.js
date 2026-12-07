@@ -71,7 +71,10 @@ module.exports = {
       d.set("hesap", h.id); d.set("sirket", h.getString("sirket")); d.set("pb", h.getString("pb")); d.set("eski", eski); d.set("yeni", yeni); d.set("fark", r2(yeni - eski));
       d.set("tarih", t + " 12:00:00.000Z"); d.set("neden", neden); d.set("aciklama", String(b.aciklama || "").slice(0, 500)); if (a) d.set("kim", a.id); d.set("kimAd", kim(a).slice(0, 120));
       d.set("oncekiAcilis", h.getFloat("acilis")); d.set("oncekiTarih", h.getString("acilisTarihi")); tx.save(d);
-      h.set("acilis", yeni); h.set("acilisTarihi", t + " 23:59:00.000Z"); tx.unsafeWithoutHooks().save(h);
+      h.set("acilis", yeni); h.set("acilisTarihi", t + " 23:59:00.000Z");
+      // kancasız kayıtta "updated" kendiliğinden yenilenmez: aynı gün düzeltmeden ÖNCE girilen hareketler yeniden sayılmasın diye elle yenilenir
+      tx.unsafeWithoutHooks().save(h);
+      tx.db().newQuery("UPDATE fin_hesaplar SET updated = {:u} WHERE id = {:id}").bind({ u: new Date().toISOString().replace("T", " "), id: h.id }).execute();
       gecmis(tx, "fin_hesaplar", h, "bakiye düzeltme", { bakiye: [eski, yeni], neden: neden }, a);
       sonuc = { eski: eski, yeni: yeni, fark: r2(yeni - eski), id: d.id }; });
     return sonuc;
