@@ -1,7 +1,7 @@
 {
- "surum": 97,
- "paket": "surumler/dsolar-97.zip",
- "sha256": "b88adaea18e21561ff029b5a7aede094add6637da4094f4ee115ff95baa51ea0",
- "imza": "MjH7h9iFAUrGD8yEdai0BVgm5FKiLlXPfE2OYeoLZBuraKmMGgnQtrMxM4AiYs5xaVeTSiBRIO0iXm59bYP8oBlsjJhpuiw1UzPMXdB74hyuvnNrWaTw0oY+gY+ThMSKQ3E9dTfb6MYGfkIU82ZDRAr85COKcmer2ICyqpartNrAjQ3OwID6wIWIJkIL4lZdax0ZDwrmG/LvpIvoN0JCEtL15SpFweZCK4hoHBr5ZT8/pFW/aGG6mbj9082ccrGTBlAwHqPYkW2HotzHBFf23diu1Yrkq8JE1COmQOvgmh40g1sD/XK2aSW0EzWg13MWp7RM+Ud1X8tbX+quP++RbP5H3zmtEkUfE7twqZZuTzMImFkFq9wsVFw4SzxTIcCSzjojNEVB49om2PSCxYKjtIp227q9AYh/XvJEn9B5Pb/sLsWqSUAq3o7bmAblyhMbQjvxnVeaaI8680UN7IAo7D1H2BoOLEoflOxArtOmbECUEjQog7lvI6NLR1WyJOyU",
- "not": "GES: durma sebebi otomatik + sahadan sebep girişi, olası kayıp"
+ "surum": 98,
+ "paket": "surumler/dsolar-98.zip",
+ "sha256": "a73b5af236a3b672e66f93083a3399613fa8f4439975f402e6a01d612abc71eb",
+ "imza": "IeUg5mGdvBCxzYXHUXt9RfQoteEeQ35dpTyrKxrMUds8Z+ZjalhsqiOJlAnZztvx1UALlka62h6PVmg96PZ1IiHAQK5qKYZJz1euDIVtR/iOVRwVEu10ph+CSpUKOmNSqrJ48Rvmqv1Z0H96PIbrNraG4y1bstUk47uCl3XRsm+dVlC1owUJ3xqf/XzJtWi3wSqATLb9H6NW4WZX2is75Q+4Dh4x/ODcwdQvJl8pHf7U8MsXqgwELXYu2evfembLE/3DG4reXKGwu8js2rTaSzh2Mog5BxOYB/GcRKEL1rsZ5oas8Dfq5NJZVehTS4DgLrwCfAcrwmq4BeRSnQyyD+yyrfOV1Lo1yKupZrmannyZOWmCUjeZQ3UhXlAlvNNA3F04g872/9r0+N6FEb0qh7zkxbj+46p9XM0q2+WIv8/RBxXTYaMRMs5iAGgGhmZxFxGylWRR4LyFaew5KahIIhQHBDAD85RyQa3I0HIhKZeEbUYxBFesPmTbESYeYHe/",
+ "not": "Finans: bakiye düzeltmesinde aynı gün hareketlerin ikinci kez düşülmesi düzeltildi"
 }
