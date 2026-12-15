@@ -59,7 +59,7 @@ onRecordAfterUpdateSuccess((e) => { try { require(`${__hooks}/mesaj_lib.js`).eki
 
 // ödeme listesi onaya düştü / sonuçlandı
 onRecordAfterCreateSuccess((e) => {
-  try { const r = e.record; if (r.getString("durum") !== "Onayda") return e.next();
+  try { const r = e.record; if (!require(`${__hooks}/mesaj_lib.js`).ONAY_MESAJ || r.getString("durum") !== "Onayda") return e.next();
     const L = require(`${__hooks}/mesaj_lib.js`), hz = r.getString("hazirlayan"), ad = r.getString("ad");
     let n = 0; try { n = e.app.findRecordsByFilter("fin_hareketler", "odemeListesi = {:l}", "", 1000, 0, { l: r.id }).length; } catch (x) {}
     const s = L.sohbetAc(e.app, "odeme:" + r.id, "Ödeme listesi · " + ad, "odeme", r.id, [hz].concat(L.yoneticiler(e.app)));
@@ -68,7 +68,7 @@ onRecordAfterCreateSuccess((e) => {
   e.next();
 }, "odeme_listeleri");
 onRecordAfterUpdateSuccess((e) => {
-  try { const r = e.record, o = r.original(), d0 = o.getString("durum"), d = r.getString("durum"); if (d0 === d) return e.next();
+  try { const r = e.record, o = r.original(), d0 = o.getString("durum"), d = r.getString("durum"); if (!require(`${__hooks}/mesaj_lib.js`).ONAY_MESAJ || d0 === d) return e.next();
     const L = require(`${__hooks}/mesaj_lib.js`), hz = r.getString("hazirlayan"), ad = r.getString("ad"), kim = (e.auth && e.auth.id) || r.getString("onaylayan");
     if (d === "Onayda") { const s = L.sohbetAc(e.app, "odeme:" + r.id, "Ödeme listesi · " + ad, "odeme", r.id, [hz].concat(L.yoneticiler(e.app)));
       L.yaz(e.app, s, hz || kim, "📋 Ödeme listesi yeniden onaya gönderildi: " + ad + ". Onaylar mısınız?", { tip: "odeme_onay", id: r.id }); }
@@ -80,7 +80,7 @@ onRecordAfterUpdateSuccess((e) => {
 
 // teklif onaya düştü / onaylandı
 onRecordAfterCreateSuccess((e) => {
-  try { const t = e.record; if (t.getString("durum") !== "Onay bekliyor") return e.next();
+  try { const t = e.record; if (!require(`${__hooks}/mesaj_lib.js`).ONAY_MESAJ || t.getString("durum") !== "Onay bekliyor") return e.next();
     const { L, ad, s } = require(`${__hooks}/mesaj_lib.js`).teklifSohbet(e.app, t), hz = t.getString("hazirlayan") || (e.auth && e.auth.id);
     L.yaz(e.app, s, hz, "📄 " + (L.kisiAd(e.app, hz) || "Satış") + " teklif hazırladı: " + t.getString("no") + (ad ? " · " + ad : "") + " · " + String(Math.round(t.getFloat("kwp") * 10) / 10).replace(".", ",") + " kWp · " + String(Math.round(t.getFloat("fiyatUSD"))).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " $. Onaylar mısınız?", { tip: "teklif_onay", id: t.id, aday: t.getString("aday") });
   } catch (x) { console.log("teklif onay mesajı yazılamadı", x); }
@@ -90,7 +90,7 @@ onRecordAfterCreateSuccess((e) => {
 onRecordUpdateRequest((e) => {
   const d0 = e.record.original().getString("durum");
   e.next();
-  try { const t = e.record, d = t.getString("durum"); if (d0 === d) return;
+  try { const t = e.record, d = t.getString("durum"); if (!require(`${__hooks}/mesaj_lib.js`).ONAY_MESAJ || d0 === d) return;
     if (d === "Onay bekliyor") { const { L, ad, s } = require(`${__hooks}/mesaj_lib.js`).teklifSohbet(e.app, t), hz = (e.auth && e.auth.id) || t.getString("hazirlayan");
       L.yaz(e.app, s, hz, "📄 Teklif " + t.getString("no") + (ad ? " · " + ad : "") + " onaya gönderildi. Onaylar mısınız?", { tip: "teklif_onay", id: t.id, aday: t.getString("aday") }); }
     else if (d0 === "Onay bekliyor" && d === "Gönderildi") { const { L, s } = require(`${__hooks}/mesaj_lib.js`).teklifSohbet(e.app, t), kim = e.auth && e.auth.id;
