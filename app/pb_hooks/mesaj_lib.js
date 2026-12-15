@@ -34,7 +34,10 @@ function teklifSohbet(app, t) {
 function binlik(n) { const v = Math.round(n * 100) / 100, t = Math.floor(Math.abs(v)), k = Math.round((Math.abs(v) - t) * 100); return (v < 0 ? "-" : "") + String(t).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (k ? "," + String(k).padStart(2, "0") : ""); }
 function gunAy(d) { const A = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]; d = String(d || "").slice(0, 10); return d ? (+d.slice(8, 10)) + " " + A[+d.slice(5, 7) - 1] : ""; }
 // tek ödeme onayı mesajları: istek (muhasebe → yönetim), onay / red (yönetim → isteyen)
+// v99: onaylar tek "Onaylar" ekranında; ödeme/teklif/liste onayları için ayrı sohbet ve sistem mesajı açılmaz
+const ONAY_MESAJ = false;
 function hareketMesaj(app, h, auth, tur) {
+  if (!ONAY_MESAJ) return;
   const isteyen = h.getString("onayIsteyen"), kim = auth ? auth.id : "", ad = h.getString("karsiTaraf") || h.getString("kategori") || "ödeme";
   const s = sohbetAc(app, "hareket:" + h.id, "Ödeme · " + ad, "hareket", h.id, [isteyen, kim].concat(yoneticiler(app)).filter(Boolean));
   const tutar = binlik(h.getFloat("tutar")) + " " + ({ TRY: "TL", USD: "$", EUR: "€" }[h.getString("pb") || "TRY"] || h.getString("pb"));
@@ -44,4 +47,4 @@ function hareketMesaj(app, h, auth, tur) {
   else if (tur === "geri") yaz(app, s, kim, "↩ " + (kisiAd(app, kim) || "Muhasebe") + " onay isteğini geri aldı: " + ad + " · " + tutar, { tip: "hareket_sonuc", id: h.id });
   else yaz(app, s, kim, "✗ " + (kisiAd(app, kim) || "Yönetici") + " ödemeyi onaylamadı: " + ad + " · " + tutar + (h.getString("redNedeni") ? " · neden: " + h.getString("redNedeni") : ""), { tip: "hareket_sonuc", id: h.id });
 }
-module.exports = { simdi, ekipUyeleri, yoneticiler, sohbetAc, yaz, ozetYaz, kisiAd, ekibeEkle, teklifSohbet, hareketMesaj };
+module.exports = { ONAY_MESAJ, simdi, ekipUyeleri, yoneticiler, sohbetAc, yaz, ozetYaz, kisiAd, ekibeEkle, teklifSohbet, hareketMesaj };

@@ -4269,8 +4269,8 @@ function msjKisiler() { if (MSJ.kisiler) return Promise.resolve(MSJ.kisiler);
   return liste("users", "aktif = true && rol != 'ortak'", "name").then(function (L) { MSJ.kisiler = L; return L; }); }
 function msjOkunmamisSay() {
   if (!TOK || rol() === "ortak") return Promise.resolve(0);
-  return api("/api/collections/mesajlar/records?perPage=500&fields=id,sohbet&filter=" + filtreQ("okuyanlar !~ " + q(BEN.id) + " && created >= " + q(gunSonra(-60, bugun()) + " 00:00:00"))).then(function (j) {
-    var o = {}; (j.items || []).forEach(function (m) { o[m.sohbet] = (o[m.sohbet] || 0) + 1; }); MSJ.okunmamis = o; var n = (j.items || []).length;
+  return api("/api/collections/mesajlar/records?perPage=500&fields=id,sohbet,eylem&filter=" + filtreQ("okuyanlar !~ " + q(BEN.id) + " && created >= " + q(gunSonra(-60, bugun()) + " 00:00:00"))).then(function (j) {
+    var I = (j.items || []).filter(function (m) { return !msjSistemMi(m); }), o = {}; I.forEach(function (m) { o[m.sohbet] = (o[m.sohbet] || 0) + 1; }); MSJ.okunmamis = o; var n = I.length;
     ROZ.v.msj = n; ROZ.v.mesajlar = n; rozetCiz(); return n; }).catch(function () { return 0; });
 }
 // anlık bağlantı (PocketBase realtime): yeni mesaj gelince liste, sohbet ve rozet güncellenir
@@ -4288,7 +4288,7 @@ function msjGeldi(act, m) {
   if (act === "create") {
     var bende = m.sohbet === MSJ.aktif && document.hidden === false && /^#mesajlar\//.test(location.hash);
     if (bende) { msjEkle(m); if (m.gonderen !== BEN.id) msjOkundu([m]); }
-    else if (m.gonderen !== BEN.id) { MSJ.okunmamis[m.sohbet] = (MSJ.okunmamis[m.sohbet] || 0) + 1; ROZ.v.msj = (ROZ.v.msj || 0) + 1; ROZ.v.mesajlar = ROZ.v.msj; rozetCiz();
+    else if (m.gonderen !== BEN.id && !msjSistemMi(m)) { MSJ.okunmamis[m.sohbet] = (MSJ.okunmamis[m.sohbet] || 0) + 1; ROZ.v.msj = (ROZ.v.msj || 0) + 1; ROZ.v.mesajlar = ROZ.v.msj; rozetCiz();
       var s = MSJ.S.filter(function (x) { return x.id === m.sohbet; })[0], k = (MSJ.kisiler || []).filter(function (u) { return u.id === m.gonderen; })[0];
       toastMsj((k ? msjAd(k) + ": " : "") + (m.metin || "📎 Ek").slice(0, 80), m.sohbet, s ? msjSohbetAd(s) : ""); }
     if (/^#mesajlar/.test(location.hash)) msjListeYenile();
@@ -4310,8 +4310,9 @@ function msjListeYenile() {
   return liste("sohbetler", "", "-sonMesajTarih", "uyeler").then(function (S) { MSJ.S = S; var l = $("msjL"); if (l) l.innerHTML = msjListeHTML(); bagMsjListe(); return S; });
 }
 function msjListeHTML() {
-  if (!MSJ.S.length) return '<div class="bos">Henüz sohbet yok.</div>';
-  return MSJ.S.map(function (s) { var ad = msjSohbetAd(s), ik = msjSohbetIk(s), n = MSJ.okunmamis[s.id] || 0, U = (s.expand || {}).uyeler || [], sg = U.filter(function (u) { return u.id === s.sonGonderen; })[0];
+  var SS = MSJ.S.filter(function (s) { return !msjOnaySohbetMi(s); });
+  if (!SS.length) return '<div class="bos">Henüz sohbet yok.</div>';
+  return SS.map(function (s) { var ad = msjSohbetAd(s), ik = msjSohbetIk(s), n = MSJ.okunmamis[s.id] || 0, U = (s.expand || {}).uyeler || [], sg = U.filter(function (u) { return u.id === s.sonGonderen; })[0];
     return '<a class="row msjS' + (s.id === MSJ.aktif ? " on" : "") + (n ? " yeni" : "") + '" href="#mesajlar/' + s.id + '">' + (ik ? '<span class="msjIk" style="background:' + ik[1] + '1a">' + ikon(ik[0], ik[1], "kucuk") + "</span>" : avatar(ad, "#0ea5e9", true)) +
       '<div class="t"><b class="w">' + esc(ad) + '</b><small>' + (sg ? esc(sg.id === BEN.id ? "Siz" : msjAd(sg)) + ": " : "") + esc((s.sonMesaj || "").slice(0, 70)) + "</small></div>" +
       '<span class="msjSg"><small>' + msjSaat(s.sonMesajTarih) + "</small>" + (n ? "<u>" + (n > 99 ? "99+" : n) + "</u>" : "") + "</span></a>"; }).join(""); }
@@ -6451,7 +6452,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 98;
+var DS_SURUM = 99;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
@@ -6477,7 +6478,7 @@ function satisAlt() { var L = []; if (yt("musteri")) L.push(["adaylar", rol() ==
   if (yt("teklif")) L.push(["teklifler", "Teklifler"]); if (reklamci() && yt("musteri")) L.push(["reklamlar", "Reklamlar"]); if (yt("proje")) L.push(["projeler", "Projeler"]); if (yt("teklif") || yt("fiyat")) L.push(["katalog", "Katalog"]); return L; }
 function anaMenu() {
   if (rol() === "ortak") return [["ortak", "Müşterilerim"]];
-  var M = [["bugun", "Bugün"], ["mesajlar", "Mesajlar"]], sa = satisAlt(); if (sa.length) M.push(["satis", "Satış", "#" + sa[0][0]]);
+  var M = [["bugun", "Bugün"], ["mesajlar", "Mesajlar"]], sa = satisAlt(); if (yon()) M.push(["onaylar", "Onaylar"]); if (sa.length) M.push(["satis", "Satış", "#" + sa[0][0]]);
   if (finansci()) M.push(["finans", "Finans"]); if (yt("ges")) M.push(["ges", "GES"]); if (yt("ekip")) M.push(["ekip", "Ekip"]);
   if (typeof prmSahibiMi === "function" && prmSahibiMi()) { prmIkon(); M.push(["param", "Param"]); }
   return M;
@@ -6521,7 +6522,7 @@ function ciz() {
   if ($("hHz")) $("hHz").onclick = function () { hizliAc(); };
   var sm = sayfaMod(sayfa, h[1]); document.body.classList.toggle("salt", !!sm && yt(sm) === "g");
   if (sm && yt(sm) === "g") { var mm = $("m"); if (mm) mm.insertAdjacentHTML("beforebegin", '<div class="saltB">Bu bölümde yalnız <b>görme</b> yetkiniz var; değişiklik yapılamaz.</div>'); }
-  var S = { profil: sProfil, bugun: sBugun, adaylar: sAdaylar, aday: sAday, yeni: sYeni, teklifler: sTeklifler, ekip: sEkip, ortak: sOrtak, finans: sFinans, ges: sGes, teklif: sTeklif, tpdf: sTeklifPdf, projeler: sProjeler, katalog: sKatalog, gesrapor: sGesRapor, isemri: sIsEmri, mesajlar: sMesajlar, reklamlar: sReklamlar, param: sParam };
+  var S = { profil: sProfil, bugun: sBugun, adaylar: sAdaylar, aday: sAday, yeni: sYeni, teklifler: sTeklifler, ekip: sEkip, ortak: sOrtak, finans: sFinans, ges: sGes, teklif: sTeklif, tpdf: sTeklifPdf, projeler: sProjeler, katalog: sKatalog, gesrapor: sGesRapor, isemri: sIsEmri, mesajlar: sMesajlar, reklamlar: sReklamlar, param: sParam, onaylar: sOnaylar };
   (S[sayfa] || sBugun)(h[1]);
   rozetCiz(); rozetGuncelle();
 }
@@ -6551,9 +6552,11 @@ function rozetGuncelle(zorla) {
   if (yt("musteri")) { var kf = kendiF(), ac = "asama != 'Sözleşme' && asama != 'Kaybedildi' && sonraki != '' && sonraki < " + q(b + " 00:00:00");
     is.push(topSay("adaylar", (kf ? kf + " && " : "") + ac).then(function (n) { v.bugun = (v.bugun || 0) + n; if (n) L.push(["kt", n + " müşteri işi gecikti", "#bugun", "kisiler", "#7c3aed"]); }));
     is.push(topSay("yonlendirmeler", "durum = 'Yeni'").then(function (n) { if (n && satisci()) L.push(["uy", n + " yeni iş ortağı yönlendirmesi", "#bugun", "el", "#7c3aed"]); })); }
-  if (yon() && yt("teklif")) is.push(topSay("teklifler", "durum = 'Onay bekliyor'").then(function (n) { v.teklifler = n; v.satis = (v.satis || 0) + n; if (n) L.push(["kt", n + " teklif onayınızı bekliyor", "#teklifler", "belge", "#ea580c"]); }));
-  if (yon()) is.push(topSay("odeme_listeleri", "durum = 'Onayda'").then(function (n) { v.finans = (v.finans || 0) + n; v.bugun = (v.bugun || 0) + n; if (n) L.push(["kt", n + " ödeme listesi onayınızı bekliyor", "#finans/odeme", "liste", "#d97706"]); }));
-  else if (finansci()) is.push(topSay("fin_hareketler", "onay = 'Onaylandı' && durum != 'Gerçekleşti'").then(function (n) { v.finans = n; if (n) L.push(["uy", n + " onaylı ödeme yapılmayı bekliyor", "#finans/odeme", "liste", "#d97706"]); }));
+  if (yon()) is.push(Promise.all([topSay("fin_hareketler", "onay = 'Onay bekliyor' && durum != 'Gerçekleşti'"), yt("teklif") ? topSay("teklifler", "durum = 'Onay bekliyor'") : 0]).then(function (R) { var n = R[0] + R[1]; v.onaylar = n; ONY.say = n;
+    if (n) L.push(["kt", n + " onay bekliyor" + (R[0] && R[1] ? " (" + R[0] + " ödeme · " + R[1] + " teklif)" : ""), "#onaylar", "onay", "#d97706"]); }));
+  if (!yon() && yt("teklif")) is.push(topSay("teklifler", "hazirlayan = " + q(BEN.id) + " && durum = 'Gönderildi' && updated >= " + q(gunSonra(-2, bugun()) + " 00:00:00")).then(function (n) { if (n) L.push(["uy", n + " teklifiniz onaylandı (son 2 gün)", "#teklifler", "belge", "#16a34a"]); }));
+  if (!yon() && finansci()) is.push(topSay("fin_hareketler", "redNedeni != '' && onay = '' && durum != 'Gerçekleşti' && updated >= " + q(gunSonra(-7, bugun()) + " 00:00:00")).then(function (n) { if (n) L.push(["uy", n + " ödeme geri çevrildi (son 7 gün)", "#finans/odeme", "liste", "#dc2626"]); }));
+  if (!yon() && finansci()) is.push(topSay("fin_hareketler", "onay = 'Onaylandı' && durum != 'Gerçekleşti'").then(function (n) { v.finans = n; if (n) L.push(["uy", n + " onaylı ödeme yapılmayı bekliyor", "#finans/odeme", "liste", "#d97706"]); }));
   if (yt("ges")) is.push(topSay("ges_olaylar", "ieNo != '' && ieDurum != 'Doğrulandı' && durum != 'Kapandı'").then(function (n) { v.ges = n; if (n) L.push([n > 2 ? "kt" : "uy", n + " açık GES iş emri", "#ges", "gunes", "#f59e0b"]); }));
   if (rol() !== "ortak") { msjCanli(); is.push(msjOkunmamisSay().then(function (n) { v.msj = n; v.mesajlar = n; })); }
   return Promise.all(is).then(function () { ROZ.v = v; ROZ.L = L; v.zil = L.filter(function (x) { return x[0] === "kt"; }).length || L.length; rozetCiz(); return ROZ; });
@@ -10341,7 +10344,7 @@ function fkBildirimler(o) {
   if (A.gec.length) L.push({ key: "gorev:gec:" + A.gec.map(function (g) { return g.id; }).sort().join(","), kat: "gorev", sv: "u", t: A.gec.length + " göreviniz gecikti", d: fkE(A.gec[0].baslik), h: "#bugun", ik: "sbGorev", p: 48 });
   if (A.bugun.length) L.push({ key: "gorev:bugun:" + o.b + ":" + A.bugun.length, kat: "gorev", sv: "b", t: "Bugün " + A.bugun.length + " işiniz var", d: A.bugun.slice(0, 2).map(function (g) { return fkE((g.saatli ? String(g.tarih).slice(11, 16) + " " : "") + g.baslik); }).join(" · "), h: "#bugun", ik: "sbTakvim", p: 30 });
   if (o.fin && isGunuFark(FB.v.KU.tarih) > 2) L.push({ key: "sistem:kur:" + FB.v.KU.tarih, kat: "sistem", sv: "u", t: "Kasa kuru " + isGunuFark(FB.v.KU.tarih) + " iş günü eski", d: "Finans › Ayarlar'dan TCMB kurunu çekin", h: "#finans/ayar", ik: "fbPasta", p: 35 });
-  (ROZ.L || []).forEach(function (x) { if (/mesaj/i.test(x[1])) return; var kt = /ödeme/.test(x[1]) ? "onay" : /teklif/.test(x[1]) ? "onay" : /GES/.test(x[1]) ? "ges" : /müşteri|yönlendirme/.test(x[1]) ? "satis" : "sistem";
+  (ROZ.L || []).forEach(function (x) { if (/mesaj/i.test(x[1])) return; var kt = /onay bekliyor|onayınızı/.test(x[1]) ? "onay" : /ödeme/.test(x[1]) ? "onay" : /teklif/.test(x[1]) ? "onay" : /GES/.test(x[1]) ? "ges" : /müşteri|yönlendirme/.test(x[1]) ? "satis" : "sistem";
     var k = "roz:" + x[1].replace(/^\d+\s*/, "") + ":" + x[1].match(/^\d+/); if (L.some(function (y) { return y.kat === kt && /onay|iş emri|gecikti/.test(y.t) && y.t.indexOf(x[1].replace(/^\d+\s*/, "").split(" ")[0]) >= 0; })) return;
     L.push({ key: k, kat: kt, sv: x[0] === "kt" ? "kt" : "u", t: x[1], d: "", h: x[2], ik: "sbUyari", p: x[0] === "kt" ? 58 : 38 }); });
   var T = fkT().bildirim || {}, kap = T.kapali || [], ok = T.okundu || {};
@@ -10423,6 +10426,102 @@ hizliAc = fkHizliAc; zilAc = fkBildirimAc;
   document.addEventListener("focusout", duzelt);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { if (!yaziMi(document.activeElement)) duzelt(); });
   window.addEventListener("orientationchange", duzelt); })();
+
+/* v99: Onaylar — ödeme ve teklif onayları tek ekranda; toplu onay, kaydırarak onay/ret. Onay mesajları sohbet açmaz. */
+var ONY = { sec: {}, say: 0 };
+NAV_IK.onaylar = ["onay", "#d97706"];
+function msjSistemMi(m) { var e = m && m.eylem; return !!(e && typeof e === "object" && /^(hareket|odeme|teklif)_/.test(e.tip || "")); }
+function msjOnaySohbetMi(s) { return /^(hareket|odeme|teklif)$/.test(s.kayitTip || "") && /^(💳|✓|↩|✗|📋|✕|📄)/.test(s.sonMesaj || ""); }
+(function () { var st = document.createElement("style"); st.textContent =
+  ".onyUst{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px}.onyUst b{font-size:18px}.onyUst small{color:var(--muted);display:block}" +
+  ".onyBar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #e3e8ef;box-shadow:0 -4px 14px rgba(14,31,61,.06)}.onyBar .btn{flex:1}" +
+  "@media(min-width:900px){.onyBar{bottom:0}}" +
+  ".onyG{padding:8px 14px 4px;font-size:12px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}.onyG.kt{color:var(--bad)}" +
+  ".onyR{position:relative;overflow:hidden;border-top:1px solid #edf1f6;touch-action:pan-y}.onyR:before,.onyR:after{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-weight:700;color:#fff;padding:0 18px;width:50%}" +
+  ".onyR:before{content:'✓ Onayla';left:0;background:#16a34a}.onyR:after{content:attr(data-sol);right:0;justify-content:flex-end;background:#dc2626}.onyR[data-tip=teklif]:after{background:#2563eb}" +
+  ".onyI{position:relative;z-index:1;background:#fff;display:flex;gap:10px;align-items:center;padding:12px 14px;transition:transform .18s}.onyR.cek .onyI{transition:none}" +
+  ".onyI input{width:22px;height:22px;flex:none;accent-color:#16a34a}.onyI .t{flex:1;min-width:0}.onyI .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.onyI .t small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".onyI .tt{text-align:right;white-space:nowrap}.onyI .tt b{display:block}.onyI .tt small{color:var(--muted)}.onyBt{display:flex;gap:6px}.onyBt button{width:36px;height:36px;border-radius:10px;border:1px solid #e3e8ef;background:#fff;font-size:16px;cursor:pointer}" +
+  ".onyBt .ok{color:#16a34a}.onyBt .no{color:#dc2626}@media(max-width:699px){.onyBt{display:none}}.onyIp{font-size:12px;color:var(--muted);padding:2px 14px 12px}";
+  document.head.appendChild(st); })();
+function onyYukle() {
+  return Promise.all([liste("fin_hareketler", "onay = 'Onay bekliyor' && durum != 'Gerçekleşti'", "tarih"), yt("teklif") ? liste("teklifler", "durum = 'Onay bekliyor'", "created", "aday,hazirlayan") : Promise.resolve([]),
+    liste("odeme_listeleri", "durum = 'Onayda'").catch(function () { return []; }), kurKartiGetir().catch(function () { return { usd: 50, eur: 56 }; })]).then(function (R) {
+    var LS = {}, K = R[3], b = bugun(); R[2].forEach(function (l) { LS[l.id] = l; });
+    var I = R[0].filter(function (m) { return m.yon !== "Giriş"; }).map(function (m) { var t = String(m.tarih || "").slice(0, 10), v = String(m.vade || "").slice(0, 10), l = LS[m.odemeListesi];
+      return { tip: "hareket", id: m.id, m: m, t: t || b, ad: m.karsiTaraf || m.kategori || "Ödeme", alt: [m.kategori && m.karsiTaraf ? m.kategori : "", l ? "liste: " + l.ad : "tek ödeme", v && v !== t ? "vade " + tarih(v) : "", m.aciklama || ""].filter(Boolean).join(" · "),
+        tutar: +m.tutar || 0, pb: m.pb || "TRY", usd: usdKarsilik(+m.tutar || 0, m.pb || "TRY", K) }; });
+    R[1].forEach(function (x) { var a = (x.expand || {}).aday || {}, hz = (x.expand || {}).hazirlayan || {};
+      I.push({ tip: "teklif", id: x.id, x: x, t: String(x.created).slice(0, 10), ad: "Teklif " + (x.no || "") + (a.ad ? " · " + a.ad : ""), alt: [sayi(x.kwp, 1) + " kWp", hz.name ? "hazırlayan " + hz.name.split(" ")[0] : ""].filter(Boolean).join(" · "), tutar: +x.fiyatUSD || 0, pb: "USD", usd: +x.fiyatUSD || 0 }); });
+    I.sort(function (x, y) { return x.t < y.t ? -1 : x.t > y.t ? 1 : y.usd - x.usd; });
+    return { I: I, LS: LS, b: b };
+  });
+}
+function sOnaylar() {
+  if (!yon()) { location.hash = "#bugun"; return; }
+  $("m").innerHTML = '<div class="bos">Onaylar yükleniyor…</div>';
+  onyYukle().then(function (D) { ONY.D = D; ONY.sec = {}; onyCiz(); }).catch(function (e) { $("m").innerHTML = '<div class="bos">Onaylar yüklenemedi.</div>'; hata(e); });
+}
+function onyGrup(t, b) { var d = gunFark(b, t); return d < 0 ? ["kt", "Gecikmiş"] : d === 0 ? ["kt", "Bugün"] : d <= 7 ? ["", "Bu hafta"] : ["", "Daha sonra"]; }
+function onyCiz() {
+  var D = ONY.D, I = D.I, top = I.reduce(function (t, x) { return t + x.usd; }, 0), od = I.filter(function (x) { return x.tip === "hareket"; }).length;
+  var h = '<div class="card" style="padding:0;margin-bottom:90px"><div class="onyUst"><div><b>' + I.length + ' onay bekliyor</b><small>' + (I.length ? od + " ödeme · " + (I.length - od) + " teklif · toplam ≈ " + sayi(top) + " $" : "Bekleyen onay yok") + "</small></div>" +
+    (I.length ? '<button class="btn sm" id="onyHep">Tümünü seç</button>' : "") + "</div>" + (I.length ? '<div class="onyIp">İpucu: sağa kaydır = onayla · sola kaydır = reddet (teklifte: aç). Bilgisayarda ✓ / ✕ düğmeleri.</div>' : "");
+  var g0 = "";
+  I.forEach(function (x) { var g = onyGrup(x.t, D.b); if (g[1] !== g0) { g0 = g[1]; h += '<div class="onyG ' + g[0] + '">' + g[1] + "</div>"; }
+    h += '<div class="onyR" data-tip="' + x.tip + '" data-id="' + x.id + '" data-sol="' + (x.tip === "teklif" ? "Aç ›" : "✕ Reddet") + '"><div class="onyI"><input type="checkbox" data-onys="' + x.id + '"' + (ONY.sec[x.id] ? " checked" : "") + ' aria-label="Seç">' +
+      '<div class="t" data-onya="' + x.id + '"><b>' + (x.tip === "teklif" ? "📄 " : "") + esc(x.ad) + "</b><small>" + esc(tarih(x.t) + (x.alt ? " · " + x.alt : "")) + "</small></div>" +
+      '<div class="tt"><b>' + esc(para(x.tutar, x.pb)) + "</b>" + (x.pb !== "USD" ? "<small>≈ " + sayi(x.usd) + " $</small>" : "") + "</div>" +
+      '<div class="onyBt"><button class="ok" data-onyok="' + x.id + '" title="Onayla">✓</button><button class="no" data-onyno="' + x.id + '" title="' + (x.tip === "teklif" ? "Aç" : "Reddet") + '">' + (x.tip === "teklif" ? "›" : "✕") + "</button></div></div></div>"; });
+  h += I.length ? "" : '<div class="bos">Hepsi tamam. Yeni onay gelince burada görünür.</div>';
+  h += "</div>";
+  var S = I.filter(function (x) { return ONY.sec[x.id]; }), su = S.reduce(function (t, x) { return t + x.usd; }, 0);
+  h += S.length ? '<div class="onyBar"><button class="btn" id="onyRed">Reddet (' + S.filter(function (x) { return x.tip === "hareket"; }).length + ')</button><button class="btn pri" id="onyOk">Onayla · ' + S.length + " kalem · ≈ " + sayi(su) + " $</button></div>" : "";
+  $("m").innerHTML = h; onyBagla();
+}
+function onyBul(id) { return ONY.D.I.filter(function (x) { return x.id === id; })[0]; }
+function onyBitti(msg) { toast(msg); ROZ.t = 0; rozetGuncelle(true); sOnaylar(); }
+function onyListeleriGuncelle(L) { var ids = L.map(function (x) { return x.m && x.m.odemeListesi; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+  return sirali(ids, function (id) { return Promise.all([api("/api/collections/odeme_listeleri/records/" + id), liste("fin_hareketler", "odemeListesi = " + q(id))]).then(function (R) { return listeDurumYaz(R[0], R[1]); }).catch(function () {}); }); }
+function onyOnayla(L) {
+  var b = bugun(), H = L.filter(function (x) { return x.tip === "hareket"; }), T = L.filter(function (x) { return x.tip === "teklif"; });
+  if (T.length && !confirm(T.length + " teklif onaylansın mı? Uygulama müşteriye bir şey göndermez; teklifi ekip kendisi iletir.")) return Promise.resolve(false);
+  return sirali(H, function (x) { return apiSabirli("/api/collections/fin_hareketler/records/" + x.id, { method: "PATCH", body: { onay: "Onaylandı", onaylayan: BEN.name || BEN.email, onayTarihi: b + " 12:00:00.000Z" } }); })
+    .then(function () { return sirali(T, function (x) { return api("/api/collections/teklifler/records/" + x.id, { method: "PATCH", body: { durum: "Gönderildi" } }); }); })
+    .then(function () { return onyListeleriGuncelle(H); }).then(function () { onyBitti(L.length + " kalem onaylandı"); return true; });
+}
+function onyReddet(L) {
+  var H = L.filter(function (x) { return x.tip === "hareket"; }); if (!H.length) return Promise.resolve(false);
+  var n = prompt(H.length + " ödeme reddedilecek. Neden? (muhasebeye iletilir, boş bırakılabilir)"); if (n == null) return Promise.resolve(false);
+  var b = bugun(), ne = n.trim().slice(0, 500);
+  return sirali(H, function (x) { var m = x.m, body;
+      if (m.odemeListesi) body = { onay: "Reddedildi", onaylayan: BEN.name || BEN.email, onayTarihi: b + " 12:00:00.000Z", redNedeni: ne };
+      else { body = { onay: "", redNedeni: ne || "yönetici geri çevirdi" }; if (m.vade) { body.tarih = m.vade; body.vade = ""; } }
+      return apiSabirli("/api/collections/fin_hareketler/records/" + m.id, { method: "PATCH", body: body }); })
+    .then(function () { return onyListeleriGuncelle(H); }).then(function () { onyBitti(H.length + " ödeme reddedildi"); return true; });
+}
+function onyAc(x) { if (x.tip === "teklif") { location.hash = "#aday/" + x.x.aday; return; } if (typeof OD !== "undefined") OD.liste = x.m.odemeListesi || ""; location.hash = "#finans/odeme"; }
+function onyBagla() {
+  if ($("onyHep")) $("onyHep").onclick = function () { var hep = ONY.D.I.every(function (x) { return ONY.sec[x.id]; }); ONY.sec = {}; if (!hep) ONY.D.I.forEach(function (x) { ONY.sec[x.id] = 1; }); onyCiz(); };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-onys]"), function (c) { c.onchange = function () { if (c.checked) ONY.sec[c.dataset.onys] = 1; else delete ONY.sec[c.dataset.onys]; onyCiz(); }; });
+  var tek = function (sel, f) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (e) { e.onclick = function (ev) { ev.stopPropagation(); var x = onyBul(e.getAttribute(sel.slice(1, -1))); if (x) f(x, e); }; }); };
+  tek("[data-onyok]", function (x, e) { e.disabled = true; onyOnayla([x]).catch(hata).then(function () { e.disabled = false; }); });
+  tek("[data-onyno]", function (x, e) { if (x.tip === "teklif") { onyAc(x); return; } onyReddet([x]).catch(hata); });
+  tek("[data-onya]", function (x) { onyAc(x); });
+  var S = function () { return ONY.D.I.filter(function (x) { return ONY.sec[x.id]; }); };
+  if ($("onyOk")) $("onyOk").onclick = function () { var L = S(), bt = this; if (L.length > 1 && !confirm(L.length + " kalem onaylansın mı?")) return; bt.disabled = true; onyOnayla(L).catch(hata).then(function () { bt.disabled = false; }); };
+  if ($("onyRed")) $("onyRed").onclick = function () { onyReddet(S()).catch(hata); };
+  Array.prototype.forEach.call(document.querySelectorAll(".onyR"), function (r) { var ic = r.querySelector(".onyI"), x0 = 0, y0 = 0, dx = 0, yatay = null;
+    r.addEventListener("touchstart", function (e) { if (e.target.closest("input,button")) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; yatay = null; r.classList.add("cek"); }, { passive: true });
+    r.addEventListener("touchmove", function (e) { if (!x0) return; var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0; if (yatay === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) yatay = Math.abs(mx) > Math.abs(my); if (!yatay) return; dx = mx; ic.style.transform = "translateX(" + dx + "px)"; }, { passive: true });
+    r.addEventListener("touchend", function () { r.classList.remove("cek"); var x = onyBul(r.dataset.id), d = dx; x0 = 0; dx = 0; ic.style.transform = "";
+      if (!yatay || !x) return; if (d > 90) { ic.style.transform = "translateX(100%)"; onyOnayla([x]).then(function (ok) { if (!ok) ic.style.transform = ""; }).catch(function (e) { ic.style.transform = ""; hata(e); }); }
+      else if (d < -90) { if (x.tip === "teklif") onyAc(x); else onyReddet([x]).catch(hata); } }); });
+}
+/* bildirim zili: onay kalemleri tek satırda toplanır */
+(function () { if (typeof fkMudahale !== "function") return; var f0 = fkMudahale; fkMudahale = function (o) { var L = f0.apply(this, arguments), A = L.filter(function (x) { return x.kat === "onay"; }); if (!A.length) return L;
+  var n = ONY.say || A.reduce(function (t, x) { return t + (parseInt(x.t, 10) || 0); }, 0); L = L.filter(function (x) { return x.kat !== "onay"; });
+  L.push({ p: 80, sv: "p", kat: "onay", ik: A[0].ik, t: n + " onay bekliyor", d: A.map(function (x) { return x.t.replace(" onayınızı bekliyor", ""); }).join(" · "), h: "#onaylar", key: "onay:" + A.map(function (x) { return x.key; }).join("|"), neden: "onay" }); return L; }; })();
 ciz(); benYenile(); setInterval(benYenile, 600000);
 </script>
 </body>
