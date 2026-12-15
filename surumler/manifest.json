@@ -1,7 +1,7 @@
 {
- "surum": 98,
- "paket": "surumler/dsolar-98.zip",
- "sha256": "a73b5af236a3b672e66f93083a3399613fa8f4439975f402e6a01d612abc71eb",
- "imza": "IeUg5mGdvBCxzYXHUXt9RfQoteEeQ35dpTyrKxrMUds8Z+ZjalhsqiOJlAnZztvx1UALlka62h6PVmg96PZ1IiHAQK5qKYZJz1euDIVtR/iOVRwVEu10ph+CSpUKOmNSqrJ48Rvmqv1Z0H96PIbrNraG4y1bstUk47uCl3XRsm+dVlC1owUJ3xqf/XzJtWi3wSqATLb9H6NW4WZX2is75Q+4Dh4x/ODcwdQvJl8pHf7U8MsXqgwELXYu2evfembLE/3DG4reXKGwu8js2rTaSzh2Mog5BxOYB/GcRKEL1rsZ5oas8Dfq5NJZVehTS4DgLrwCfAcrwmq4BeRSnQyyD+yyrfOV1Lo1yKupZrmannyZOWmCUjeZQ3UhXlAlvNNA3F04g872/9r0+N6FEb0qh7zkxbj+46p9XM0q2+WIv8/RBxXTYaMRMs5iAGgGhmZxFxGylWRR4LyFaew5KahIIhQHBDAD85RyQa3I0HIhKZeEbUYxBFesPmTbESYeYHe/",
- "not": "Finans: bakiye düzeltmesinde aynı gün hareketlerin ikinci kez düşülmesi düzeltildi"
+ "surum": 99,
+ "paket": "surumler/dsolar-99.zip",
+ "sha256": "50c934e4118836a295c6dc0a34207e3bf529ffe897dd7abdabcfc441be3f90ed",
+ "imza": "K9M3xUtwpwrnz+9ZY2NxEZtCQZFfOrD4G6P/frSLUtOUk717rVXl9wOd+kq+E5WtHyIvMRTEdV+vjeRXdVzh8woLu+GFExVh4R3jEtO6cUxh0GT17fXRE5RmOX2zs4V9j4C0UxMFU8ZWpDHfoszoxyVTbe0aZKGctuzksWLPRooQ/tU/aif6+K5RVBdWqKhbtAdE29bpE1vHaCNoM12EfnPoqk7nYvFT/bXGwxGMlq+fQYcHCmmCWCgmg/k6dreXBHjBBqlAfBfYdUV0HqqkeSGxrnNOum5JSX6b+OylK8xMX+ird0V/RLi1ADrVrvi9st/4lENgE29e9JriCnRnZ6x3kJqOaUmG5ZEymeQgJfeF/dOYEZUqtQ32htoP95u1B8xO8JcLqRJ7P/CSfvEwaJoK8zYtsQ5Tvb1pMZ52XtvMsuBqvv9KUEro9aIxAoYos5F+Gbi9qDTq41vMLP7+UI4xQ+hdu3lgsJd930uMJTPyxHbGEElTBBeo+KVpSPOX",
+ "not": "Onaylar ekranı: tek liste, toplu ve kaydırarak onay; onay mesajları sadeleşti"
 }
