@@ -46,3 +46,18 @@ routerAdd("POST", "/api/dsolar/ges-sebep", (e) => {
   let S = null; try { const rec = $app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); S = L.habUygula($app, rec, {}); $app.save(rec); } catch (x) { console.log("sebep uygulanamadı", x); }
   return e.json(200, { tamam: true, duzeltilenGun: S ? Object.keys(S.pay).length : 0 });
 }, $apis.requireAuth("users"));
+
+// Elle inverter verisi (sahadan alınan Excel): { veri: { invKey: { "YYYYMMDD": kWh } } } — mevcut elle veriyle birleştirilir, sonra düzeltme yeniden uygulanır
+routerAdd("POST", "/api/dsolar/isc-elle", (e) => {
+  const a = e.auth;
+  if (!a || !a.getBool("aktif") || (a.getString("rol") !== "yonetici" && a.getString("y_ges") !== "d")) return e.json(403, { mesaj: "GES düzenleme yetkisi gerekli" });
+  const L = require(`${__hooks}/isc_lib.js`), b = e.requestInfo().body || {}, V = b.veri || {};
+  let rec; try { rec = $app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); } catch (x) { return e.json(400, { mesaj: "iSolarCloud kaydı yok" }); }
+  const INV = JSON.parse(rec.getString("inv") || "{}") || {}; if (!INV.liste) return e.json(400, { mesaj: "İnverter listesi yok; önce iSolarCloud senkronu" });
+  const keys = {}; INV.liste.forEach((x) => { keys[x.k] = 1; });
+  const E = INV.elle || {}; let n = 0;
+  Object.keys(V).forEach((k) => { if (!keys[k]) return; Object.keys(V[k] || {}).forEach((d) => { const v = +V[k][d]; if (!/^\d{8}$/.test(d) || !(v >= 0) || v > 100000) return; E[k] = E[k] || {}; E[k][d] = Math.round(v * 10) / 10; n++; }); });
+  INV.elle = E; INV.elleKim = a.getString("name") || a.getString("email"); INV.elleZaman = new Date().toISOString(); rec.set("inv", INV); $app.save(rec);
+  let S = null; try { S = L.habUygula($app, rec, {}); $app.save(rec); } catch (x) { console.log("elle veri uygulanamadı", x); }
+  return e.json(200, { kayit: n, tamamlananGun: S && S.elleTop ? Object.keys(S.elleTop).length : 0 });
+}, $apis.requireAuth("users"));
