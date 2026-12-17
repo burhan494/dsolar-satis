@@ -1,7 +1,7 @@
 {
- "surum": 101,
- "paket": "surumler/dsolar-101.zip",
- "sha256": "29d329ff209e406f10d845ac51ee20c414025bd22723abd1ed86fd75ee1c7394",
- "imza": "NnVIiDZOAhkPCNr/NnKDseTtBT7/pJtYOm0BO9P36T6Fk7mwdSyUr9AwVqaFeh/8DK5Myri+s9cvm9JOj5wJxJe8p/BDLNKR0evpB4rhCg6GKGF1wsMTqbt20ssIvm/4rqEO4xoMpPkxM0+jIpmuHCZKVusuzE8TDC5a8Fqvlo9koXndmMfrU3nLF15Xrmd1FcBen08CkYMLJrhcxBbNOztZF/yO/PpKuYg/0Y/02r+Ku+Sk+k+oFBNzWBsc1bZaH4zcu9wmBo/8RXTLdXTN+QcsSEDKNSo1/isiCyiEueM0g9itMuy0fjCYaiUX01AFc/8Cgbz5RNAEYpMrmdgWeDmo08BvbinSETDMONbMg8qG9UgpVqadEOhFc4XaHuDgoeaBf80fbbV9c6vKk2D6z/YdvM3cyZSV3OJDgSsvUH6d5v8Vrzef0RnihWtMBtxsyzBCnqkKSseNbEkYnUXoD4aL1tBjHiiHDeRCBaZsz7CATG46BQ2P4UimtnFQaUjm",
- "not": "GES: elle inverter verisi senkronla ezilmez"
+  "surum": 102,
+  "paket": "surumler/dsolar-102.zip",
+  "sha256": "928a7f615f6a9eee69dd2df1cccb79c587445473293c74eac4010dbb0fae5d31",
+  "imza": "MGrdVrpH9+2ItW3zCdGI4whJflhUWaQZujojie48mG+DIHB5lSwiun7PS/YD5O9CqnoLJnthvkPIQS+3d8SUN4RvimDznPnWMQyifUS3A1BEIdAMUoBXvcLh6Grhun93dXXuAyaTs+3s4JWIdcwDTN2xizcA3I07iyXIdlHSMWovn7z9AG7ZUNHR6zyqI/BQNjTi4QwUQ68i3RE+XffYYqUCOvsV5XcBBJx8NQh+W5PSrm6fnGGoyHC9L98R4z6+vXi/DUO2iRudT5XJgBmQsK4JgSkIYg+CQT3An/mXHeTmV3sLyhUix+sgj7RhAPeDhDvS/VQgU8jhm6KK6n4Gphab2Io/PYsfkMTc8cBQ6kibcgztXYjaKX0VXAkNwNSTz61XaqjXPPUd93h14vUuQqsOpn3RiooxjbyQvHvj/6zCOjjkGoNo8tHsLmCPxqdgI7quPqWrIT8tTe5dG8722MoSaj0D0C70XoZQCLwfAW5+NdR6VtWfc6Yub9a0PH2V",
+  "not": "Reklam müşterileri artık Mesajlar'ı doldurmaz; zilde ve Satış'ta 'Aranmadı' uyarısı"
 }
