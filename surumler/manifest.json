@@ -1,7 +1,7 @@
 {
- "surum": 100,
- "paket": "surumler/dsolar-100.zip",
- "sha256": "4810be99272596b4da7156cf9eec49179224097f84f8dcd456bcbb674ea28956",
- "imza": "bmFK/gWEkFfeDLEXVfsz/D41PrddEhfGcCZTcPm5A29NCmrZUvcJ4qJN7srigZpD/KbRFANrS6kz93MTPNfhncXQ5KFdU7/0uTnR6z7H/czE9rr1P2XXsDNUzhDcFsesu2qKU6CHiY0P9vtrCL2Aw+t0MlcVfDg0jwgiEuHT6O0uBYK1f25bGBVwSIi6x1Lj0Ymnv/RcQht0nAOS+Oi7QIQnfUFDUpNEo8QbX0zqftl5ACjgI0YlBYN+pSrtcjnklTTlG79nqrAnZsSd+wC/udFJsGaRoZYHxJyxOFbWMA9PVUl6o8JsXmMrNMX1/lyTmc61+heiLpvHilFZkSGWqT6HLKRw0Hh/XV6RlJ5HdAtwMtrltJWAoaQPDI7VGqQ5+vlk7leddu5Fj1WjOnMDhuY0WaAfjirjLTHOzA1Z/YWr+zXQdILMAS/ycHaWYNnLJm2o8+CJPRzd6yJLV+hVXp5jJ0qScdHKpAQvxDUIlrTjCS4QWs9S/D5igTmOZ/Zf",
- "not": "GES: elle inverter verisi (Excel) yükleme"
+ "surum": 101,
+ "paket": "surumler/dsolar-101.zip",
+ "sha256": "29d329ff209e406f10d845ac51ee20c414025bd22723abd1ed86fd75ee1c7394",
+ "imza": "NnVIiDZOAhkPCNr/NnKDseTtBT7/pJtYOm0BO9P36T6Fk7mwdSyUr9AwVqaFeh/8DK5Myri+s9cvm9JOj5wJxJe8p/BDLNKR0evpB4rhCg6GKGF1wsMTqbt20ssIvm/4rqEO4xoMpPkxM0+jIpmuHCZKVusuzE8TDC5a8Fqvlo9koXndmMfrU3nLF15Xrmd1FcBen08CkYMLJrhcxBbNOztZF/yO/PpKuYg/0Y/02r+Ku+Sk+k+oFBNzWBsc1bZaH4zcu9wmBo/8RXTLdXTN+QcsSEDKNSo1/isiCyiEueM0g9itMuy0fjCYaiUX01AFc/8Cgbz5RNAEYpMrmdgWeDmo08BvbinSETDMONbMg8qG9UgpVqadEOhFc4XaHuDgoeaBf80fbbV9c6vKk2D6z/YdvM3cyZSV3OJDgSsvUH6d5v8Vrzef0RnihWtMBtxsyzBCnqkKSseNbEkYnUXoD4aL1tBjHiiHDeRCBaZsz7CATG46BQ2P4UimtnFQaUjm",
+ "not": "GES: elle inverter verisi senkronla ezilmez"
 }
