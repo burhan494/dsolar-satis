@@ -114,7 +114,10 @@ function elleBirlestir(INV) { var E = INV.elle || {}, G = INV.gun = INV.gun || {
   Object.keys(T).forEach(function (d) { top[d] = Math.round(L.reduce(function (t, x) { return t + (+((G[x.k] || {})[d]) || 0); }, 0) * 100) / 100; });
   return top; }
 function habUygula(app, rec, yg) { var INV = JSON.parse(rec.getString("inv") || "{}") || {}; if (!INV.liste) return null; var al = []; try { al = JSON.parse(rec.getString("alarm") || "[]") || []; } catch (e) { al = []; }
-  var ELT = elleBirlestir(INV);
+  // elle veri ayrı kayıtta (fin_ayarlar · ges_elle): saatlik senkronla aynı anda yazılsa da ezilmez
+  try { var er = app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_elle'"), ev = JSON.parse(er.getString("deger") || "{}") || {}, EV = ev.veri || {}, E0 = INV.elle || {};
+    Object.keys(EV).forEach(function (k) { E0[k] = Object.assign({}, E0[k] || {}, EV[k]); }); INV.elle = E0; } catch (e) {}
+  var ELT = elleBirlestir(INV); delete INV.elle;
   var gS = {}; Object.keys(INV.gun || {}).forEach(function (k) { Object.keys(INV.gun[k] || {}).forEach(function (d) { gS[d] = 1; }); });
   var S = habHesap(INV, habAyar(app), metOku(app, Object.keys(gS)), al); S.elleTop = ELT; INV.hab = S.hab; INV.habPay = S.pay; INV.hs = S.hs; INV.alarmSebep = S.alarm; INV.elleGun = Object.keys(ELT).sort(); rec.set("inv", INV); habYaz(app, S, yg || {}); return S; }
 function senk(app, zorla) {

@@ -55,9 +55,11 @@ routerAdd("POST", "/api/dsolar/isc-elle", (e) => {
   let rec; try { rec = $app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); } catch (x) { return e.json(400, { mesaj: "iSolarCloud kaydı yok" }); }
   const INV = JSON.parse(rec.getString("inv") || "{}") || {}; if (!INV.liste) return e.json(400, { mesaj: "İnverter listesi yok; önce iSolarCloud senkronu" });
   const keys = {}; INV.liste.forEach((x) => { keys[x.k] = 1; });
-  const E = INV.elle || {}; let n = 0;
+  let er; try { er = $app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_elle'"); } catch (x) { er = new Record($app.findCollectionByNameOrId("fin_ayarlar")); er.set("anahtar", "ges_elle"); }
+  let ev = {}; try { ev = JSON.parse(er.getString("deger") || "{}") || {}; } catch (x) { ev = {}; }
+  const E = ev.veri || {}; let n = 0;
   Object.keys(V).forEach((k) => { if (!keys[k]) return; Object.keys(V[k] || {}).forEach((d) => { const v = +V[k][d]; if (!/^\d{8}$/.test(d) || !(v >= 0) || v > 100000) return; E[k] = E[k] || {}; E[k][d] = Math.round(v * 10) / 10; n++; }); });
-  INV.elle = E; INV.elleKim = a.getString("name") || a.getString("email"); INV.elleZaman = new Date().toISOString(); rec.set("inv", INV); $app.save(rec);
+  er.set("deger", { veri: E, kim: a.getString("name") || a.getString("email"), zaman: new Date().toISOString() }); $app.save(er);
   let S = null; try { S = L.habUygula($app, rec, {}); $app.save(rec); } catch (x) { console.log("elle veri uygulanamadı", x); }
   return e.json(200, { kayit: n, tamamlananGun: S && S.elleTop ? Object.keys(S.elleTop).length : 0 });
 }, $apis.requireAuth("users"));
