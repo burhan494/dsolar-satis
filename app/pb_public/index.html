@@ -6452,7 +6452,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 101;
+var DS_SURUM = 102;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
@@ -6551,6 +6551,13 @@ function rozetGuncelle(zorla) {
   ROZ.t = Date.now(); var b = bugun(), is = [], L = [], v = {};
   if (yt("musteri")) { var kf = kendiF(), ac = "asama != 'Sözleşme' && asama != 'Kaybedildi' && sonraki != '' && sonraki < " + q(b + " 00:00:00");
     is.push(topSay("adaylar", (kf ? kf + " && " : "") + ac).then(function (n) { v.bugun = (v.bugun || 0) + n; if (n) L.push(["kt", n + " müşteri işi gecikti", "#bugun", "kisiler", "#7c3aed"]); }));
+    var gece = new Date(); gece.setHours(0, 0, 0, 0); var geceU = gece.toISOString().replace("T", " ");
+    is.push(api("/api/collections/adaylar/records?perPage=300&skipTotal=1&fields=id,kaynak,asama,leadKalite,sonrakiIs,leadZaman,created,sorumlu&filter=" + filtreQ((kf ? kf + " && " : "") + "kaynak = 'Meta reklam' && created >= " + q(gunSonra(-14, b) + " 00:00:00"))).then(function (j) {
+      var A = j.items || [], bu = A.filter(function (a) { return String(a.created) >= geceU; }), ar = A.filter(function (a) { return metaAranmadi(a) && (yon() || a.sorumlu === BEN.id); }), gk = ar.filter(function (a) { return metaDk(a) > metaEsik(); });
+      v.meta = ar.length;
+      if (gk.length) L.push(["kt", gk.length + " reklam müşterisi " + (yon() ? "4" : "1") + " saattir aranmadı", "#adaylar/aranmadi", "kisiler", "#dc2626"]);
+      if (bu.length) L.push(["uy", "Bugün " + bu.length + " yeni reklam müşterisi" + (ar.length ? " · " + ar.length + " aranmadı" : ""), ar.length ? "#adaylar/aranmadi" : "#adaylar/meta", "kisiler", "#7c3aed"]);
+      else if (ar.length && !gk.length) L.push(["uy", ar.length + " reklam müşterisi aranmayı bekliyor", "#adaylar/aranmadi", "kisiler", "#7c3aed"]); }).catch(function () {}));
     is.push(topSay("yonlendirmeler", "durum = 'Yeni'").then(function (n) { if (n && satisci()) L.push(["uy", n + " yeni iş ortağı yönlendirmesi", "#bugun", "el", "#7c3aed"]); })); }
   if (yon()) is.push(Promise.all([topSay("fin_hareketler", "onay = 'Onay bekliyor' && durum != 'Gerçekleşti'"), yt("teklif") ? topSay("teklifler", "durum = 'Onay bekliyor'") : 0]).then(function (R) { var n = R[0] + R[1]; v.onaylar = n; ONY.say = n;
     if (n) L.push(["kt", n + " onay bekliyor" + (R[0] && R[1] ? " (" + R[0] + " ödeme · " + R[1] + " teklif)" : ""), "#onaylar", "onay", "#d97706"]); }));
@@ -9449,12 +9456,12 @@ function sSatisDiger() {
 
 /* v91 · Satış B+ — Müşteriler: Liste, Huni, Bugün (arama kuyruğu), filtre paneli, telefonda toplu işlem */
 var LF2 = { gor: "liste", asama: "Açık", takip: "", sor: "", kay: "", tarih: "", ara: "", sira: "akilli", n: 50, secMod: false, huni: "Teklif", kim: "" };
-var SB_TAKIP = ["Geciken", "Bugün", "Bu hafta", "Planı yok", "Teklif süresi doldu"];
+var SB_TAKIP = ["Aranmadı (reklam)", "Geciken", "Bugün", "Bu hafta", "Planı yok", "Teklif süresi doldu"];
 var SB_TARIH = [["bugun", "Bugün"], ["hafta", "Son 7 gün"], ["ay", "Bu ay"], ["donem", "Seçili dönem"]];
 function sbMusFiltre(V, haric) {
   var b = V.b, h7 = sbGunEkle(b, 6), ST = V.ST, D = sbDonem(SB.don), s = LF2.ara.toLocaleLowerCase("tr"), sr = s.replace(/\D/g, "");
   var T = { Geciken: function (a) { return sbAcik(a) && a.sonraki && a.sonraki.slice(0, 10) < b; }, "Bugün": function (a) { return sbAcik(a) && a.sonraki && a.sonraki.slice(0, 10) === b; }, "Bu hafta": function (a) { return sbAcik(a) && a.sonraki && a.sonraki.slice(0, 10) <= h7; },
-    "Planı yok": function (a) { return sbAcik(a) && !a.sonraki; }, "Teklif süresi doldu": function (a) { var t = ST[a.id]; return sbAcik(a) && t && tkSuresiDoldu(t); } };
+    "Planı yok": function (a) { return sbAcik(a) && !a.sonraki; }, "Aranmadı (reklam)": function (a) { return metaAranmadi(a); }, "Teklif süresi doldu": function (a) { var t = ST[a.id]; return sbAcik(a) && t && tkSuresiDoldu(t); } };
   var tar = { bugun: function (a) { return String(a.created).slice(0, 10) === b; }, hafta: function (a) { return String(a.created).slice(0, 10) >= sbGunEkle(b, -6); }, ay: function (a) { return String(a.created).slice(0, 7) === b.slice(0, 7); }, donem: function (a) { return sbIcinde(a.created, D); } };
   return V.A.filter(function (a) {
     if (haric !== "asama") { var as = a.asama || "Aday"; if (LF2.asama === "Açık" ? !sbAcik(a) : LF2.asama !== "Tümü" && as !== LF2.asama) return false; }
@@ -9521,6 +9528,7 @@ function sbAktifFiltre() {
 function sbFiltreSifirla() { LF2.asama = "Açık"; LF2.takip = ""; LF2.sor = ""; LF2.kay = ""; LF2.tarih = ""; LF2.n = 50; }
 function sAdaylarB(arg) {
   sbNav(); var m = $("m"); m.className = "sbM";
+  if (arg === "aranmadi" || arg === "meta") { SB.musF = arg === "aranmadi" ? { asama: "Tümü", takip: "Aranmadı (reklam)", kay: "Meta reklam" } : { asama: "Tümü", kay: "Meta reklam", tarih: "bugun" }; arg = ""; }
   if (arg === "huni" || arg === "kuyruk" || arg === "liste") LF2.gor = arg; else if (!arg) LF2.gor = LF2.gor === "kuyruk" || LF2.gor === "huni" ? LF2.gor : "liste";
   if (SB.musF) { sbFiltreSifirla(); var f = SB.musF; SB.musF = null; LF2.gor = "liste"; Object.keys(f).forEach(function (k) { LF2[k] = f[k]; }); if (f.asama === "Sözleşme") LF2.asama = "Sözleşme"; }
   if (!m.querySelector(".sbMusU")) m.innerHTML = sbIskelet();
@@ -10152,6 +10160,8 @@ function fkMudahale(o) {
   if (o.ges) { var g = o.ges; if (g.kwh != null && g.teorik > 0 && g.kwh / g.teorik < 0.7) L.push({ p: 65, sv: "u", kat: "ges", ik: "fkGunes", t: "Dünkü GES üretimi teorik değerin %" + sayi(g.kwh / g.teorik * 100) + "'i", d: sayi(g.kwh / 1000, 1) + " MWh · beklenen " + sayi(g.teorik / 1000, 1) + " MWh", h: "#ges", key: "ges:dusuk:" + g.dun, neden: "%70 altı" });
     if (g.kwh == null) L.push({ p: 45, sv: "b", kat: "ges", ik: "fkGunes", t: "Dünkü GES üretim verisi gelmedi", d: tarih(g.dun), h: "#ges", key: "ges:veri:" + g.dun, neden: "veri yok" });
     if (g.ie.length) L.push({ p: 50 + Math.min(10, g.ie.length * 3), sv: g.ie.length > 2 ? "u" : "b", kat: "ges", ik: "sbKamyon", t: g.ie.length + " açık GES iş emri", d: fkE(g.ie[0].baslik), h: "#ges", key: "ges:ie:" + g.ie.map(function (x) { return x.id; }).sort().join(","), neden: "açık iş emri" }); }
+  if (o.sat) { var MA = o.sat.A.filter(function (a) { return metaAranmadi(a) && (yon() || a.sorumlu === BEN.id); }), MG = MA.filter(function (a) { return metaDk(a) > metaEsik(); });
+    if (MA.length) L.push({ p: MG.length ? 82 : 48, sv: MG.length ? "kt" : "u", kat: "satis", ik: "sbKisi", t: MA.length + " reklam müşterisi aranmadı", d: MG.length ? MG.length + " tanesi " + (yon() ? "4" : "1") + " saati geçti · hızlı arama satışı artırır" : "en eskisi " + Math.round(Math.max.apply(null, MA.map(metaDk))) + " dk önce geldi", h: "#adaylar/aranmadi", key: "meta:ar:" + MA.map(function (a) { return a.id; }).sort().join(",") + ":" + MG.length, neden: "Meta reklam" }); }
   if (o.sat) { var V = o.sat, gec = V.A.filter(function (a) { return sbAcik(a) && a.sonraki && a.sonraki.slice(0, 10) < b && (!BEN.kendi || a.sorumlu === BEN.id); });
     if (gec.length >= 3) L.push({ p: 40 + Math.min(15, gec.length), sv: "u", kat: "satis", ik: "sbKisi", t: gec.length + " müşteri işi gecikti", d: "en eskisi " + gunFark(gec.map(function (a) { return a.sonraki.slice(0, 10); }).sort()[0], b) + " gün", h: "#adaylar", key: "sat:gec:" + b + ":" + gec.length, neden: "3 ve üstü" });
     var dol = V.T.filter(function (t) { if (t.durum !== "Gönderildi") return false; var s2 = t.gecerlilik ? String(t.gecerlilik).slice(0, 10) : tkGecSon(t); return s2 >= b && s2 <= gunSonra(2); });
@@ -10430,8 +10440,12 @@ hizliAc = fkHizliAc; zilAc = fkBildirimAc;
 /* v99: Onaylar — ödeme ve teklif onayları tek ekranda; toplu onay, kaydırarak onay/ret. Onay mesajları sohbet açmaz. */
 var ONY = { sec: {}, say: 0 };
 NAV_IK.onaylar = ["onay", "#d97706"];
-function msjSistemMi(m) { var e = m && m.eylem; return !!(e && typeof e === "object" && /^(hareket|odeme|teklif)_/.test(e.tip || "")); }
-function msjOnaySohbetMi(s) { return /^(hareket|odeme|teklif)$/.test(s.kayitTip || "") && /^(💳|✓|↩|✗|📋|✕|📄)/.test(s.sonMesaj || ""); }
+function msjSistemMi(m) { var e = m && m.eylem; return !!(e && typeof e === "object" && /^((hareket|odeme|teklif)_|lead$)/.test(e.tip || "")); }
+function msjOnaySohbetMi(s) { return (/^(hareket|odeme|teklif)$/.test(s.kayitTip || "") && /^(💳|✓|↩|✗|📋|✕|📄)/.test(s.sonMesaj || "")) || (s.kayitTip === "aday" && /^(📣|🔁)/.test(s.sonMesaj || "")); }
+/* v102 · Meta reklam müşterileri: mesaj yerine Satış + zil. "Aranmadı" = hâlâ ilk "hemen arayın" işi duran, uygun reklam müşterisi */
+function metaAranmadi(a) { return a.kaynak === "Meta reklam" && (a.asama || "Aday") === "Aday" && a.leadKalite !== "Uygun değil" && /^Meta reklamından geldi/.test(a.sonrakiIs || ""); }
+function metaDk(a) { var t = Date.parse(String(a.leadZaman || a.created || "").replace(" ", "T").replace(/(\d)$/, "$1Z")); return isNaN(t) ? 0 : (Date.now() - t) / 60000; }
+function metaEsik() { return yon() ? 240 : 60; }
 (function () { var st = document.createElement("style"); st.textContent =
   ".onyUst{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px}.onyUst b{font-size:18px}.onyUst small{color:var(--muted);display:block}" +
   ".onyBar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #e3e8ef;box-shadow:0 -4px 14px rgba(14,31,61,.06)}.onyBar .btn{flex:1}" +

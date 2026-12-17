@@ -53,6 +53,7 @@ function kalite(o) {
   if (/altı|alti|1\.?000 tl altı|2\.?000 tl altı/.test(f)) return "Düşük fatura";
   return "Uygun";
 }
+const LEAD_MESAJ = false;
 function atanacaklar(app, rec) {
   let L = rec.getStringSlice("atananlar").filter((id) => { try { const u = app.findRecordById("users", id); return u.getBool("aktif"); } catch (e) { return false; } });
   if (!L.length) { try { L = app.findRecordsByFilter("users", "aktif = true && (rol = 'yonetici' || rol = 'satis')", "created", 50, 0).map((u) => u.id); } catch (e) { L = []; } }
@@ -96,7 +97,8 @@ function leadCek(app, rec, api, token) {
       }
       app.save(a);
       if (yeniMi) yeni++;
-      try {
+      // v102: reklam müşterisi için artık sohbet/mesaj açılmaz; müşteri Satış'ta, bildirim zilde görünür
+      if (LEAD_MESAJ) try {
         const sor = a.getString("sorumlu"), s = L.sohbetAc(app, "aday:" + a.id, "Müşteri · " + a.getString("ad"), "aday", a.id, [sor].concat(L.yoneticiler(app)).filter(Boolean));
         L.yaz(app, s, null, (yeniMi ? "📣 Meta reklamından yeni müşteri: " : "🔁 Kayıtlı müşteri Meta formunu tekrar doldurdu: ") + a.getString("ad") + (a.getString("ilce") ? " · " + a.getString("ilce") : "") +
           (o.evTipi ? " · " + o.evTipi : "") + (o.fatura ? " · fatura " + o.fatura : "") + (sor ? " · sorumlu " + L.kisiAd(app, sor) : "") + (yeniMi && kal === "Uygun" ? ". İlk 15 dakikada aramak en iyisi." : kal !== "Uygun" ? " (" + kal + ")" : ""), { tip: "lead", id: a.id });
