@@ -1,7 +1,7 @@
 {
- "surum": 99,
- "paket": "surumler/dsolar-99.zip",
- "sha256": "50c934e4118836a295c6dc0a34207e3bf529ffe897dd7abdabcfc441be3f90ed",
- "imza": "K9M3xUtwpwrnz+9ZY2NxEZtCQZFfOrD4G6P/frSLUtOUk717rVXl9wOd+kq+E5WtHyIvMRTEdV+vjeRXdVzh8woLu+GFExVh4R3jEtO6cUxh0GT17fXRE5RmOX2zs4V9j4C0UxMFU8ZWpDHfoszoxyVTbe0aZKGctuzksWLPRooQ/tU/aif6+K5RVBdWqKhbtAdE29bpE1vHaCNoM12EfnPoqk7nYvFT/bXGwxGMlq+fQYcHCmmCWCgmg/k6dreXBHjBBqlAfBfYdUV0HqqkeSGxrnNOum5JSX6b+OylK8xMX+ird0V/RLi1ADrVrvi9st/4lENgE29e9JriCnRnZ6x3kJqOaUmG5ZEymeQgJfeF/dOYEZUqtQ32htoP95u1B8xO8JcLqRJ7P/CSfvEwaJoK8zYtsQ5Tvb1pMZ52XtvMsuBqvv9KUEro9aIxAoYos5F+Gbi9qDTq41vMLP7+UI4xQ+hdu3lgsJd930uMJTPyxHbGEElTBBeo+KVpSPOX",
- "not": "Onaylar ekranı: tek liste, toplu ve kaydırarak onay; onay mesajları sadeleşti"
+ "surum": 100,
+ "paket": "surumler/dsolar-100.zip",
+ "sha256": "4810be99272596b4da7156cf9eec49179224097f84f8dcd456bcbb674ea28956",
+ "imza": "bmFK/gWEkFfeDLEXVfsz/D41PrddEhfGcCZTcPm5A29NCmrZUvcJ4qJN7srigZpD/KbRFANrS6kz93MTPNfhncXQ5KFdU7/0uTnR6z7H/czE9rr1P2XXsDNUzhDcFsesu2qKU6CHiY0P9vtrCL2Aw+t0MlcVfDg0jwgiEuHT6O0uBYK1f25bGBVwSIi6x1Lj0Ymnv/RcQht0nAOS+Oi7QIQnfUFDUpNEo8QbX0zqftl5ACjgI0YlBYN+pSrtcjnklTTlG79nqrAnZsSd+wC/udFJsGaRoZYHxJyxOFbWMA9PVUl6o8JsXmMrNMX1/lyTmc61+heiLpvHilFZkSGWqT6HLKRw0Hh/XV6RlJ5HdAtwMtrltJWAoaQPDI7VGqQ5+vlk7leddu5Fj1WjOnMDhuY0WaAfjirjLTHOzA1Z/YWr+zXQdILMAS/ycHaWYNnLJm2o8+CJPRzd6yJLV+hVXp5jJ0qScdHKpAQvxDUIlrTjCS4QWs9S/D5igTmOZ/Zf",
+ "not": "GES: elle inverter verisi (Excel) yükleme"
 }
