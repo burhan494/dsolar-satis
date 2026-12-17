@@ -6452,7 +6452,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 100;
+var DS_SURUM = 101;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
@@ -10535,7 +10535,7 @@ function iselleOku(wb) { var D = {};
 document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-iselle]"); if (!b) return; e.preventDefault();
   var inp = document.createElement("input"); inp.type = "file"; inp.accept = ".xlsx,.xls";
   inp.onchange = function () { var f = inp.files[0]; if (!f) return; b.disabled = true; b.textContent = "Okunuyor…";
-    Promise.all([kutuphane("/xlsx.full.min.js", "XLSX").then(function () { return f.arrayBuffer(); }), api("/api/collections/isc_ayar/records?perPage=1&fields=inv")]).then(function (R) {
+    Promise.all([kutuphane("/xlsx.full.min.js", "XLSX").then(function () { return f.arrayBuffer(); }), api("/api/collections/isc_ayar/records?perPage=1&fields=inv&filter=" + filtreQ("anahtar = 'ana'"))]).then(function (R) {
       var wb = XLSX.read(R[0], { type: "array", cellDates: true }), D = iselleOku(wb), I = ((R[1].items || [])[0] || {}).inv || {}, map = {}, V = {}, gun = {}, eslesmeyen = [];
       (I.liste || []).forEach(function (x) { if (/sil\s*$|silin|deleted/i.test(x.ad || "")) return; var m = String(x.ad || "").match(/(\d+)\s*$/); if (m) map[+m[1]] = x.k; });
       Object.keys(D).forEach(function (n) { var k = map[n]; if (!k) { eslesmeyen.push("İNV-" + n); return; } V[k] = D[n]; Object.keys(D[n]).forEach(function (d) { gun[d] = 1; }); });
