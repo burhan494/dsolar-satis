@@ -96,17 +96,27 @@ function habYaz(app, S, yeniGun) {
     var I = oku("iscGun"), E = oku("iscEk"), degisti = false;
     for (var gn = 1; gn <= 31; gn++) { var dd = String(gn).padStart(2, "0"), d = ay.replace("-", "") + dd; if (d < ilk || d > son) continue;
       var ham = yeniGun[ay + "-" + dd] ? I[dd] : (E[dd] ? E[dd].ham : I[dd]); if (ham == null || ham === "") continue; ham = +ham;
-      var p = S.pay[d];
-      if (p && !p.kapsam && p.p > 0) { var v = Math.round(ham / (1 - p.p) * 100) / 100; if (I[dd] !== v || !E[dd] || E[dd].pay !== p.p) { I[dd] = v; E[dd] = { ham: ham, pay: p.p, inv: p.inv }; degisti = true; } say++; }
+      var p = S.pay[d], et = S.elleTop && S.elleTop[d];
+      if (et && et > ham) { if (I[dd] !== et || !E[dd] || !E[dd].elle) { I[dd] = et; E[dd] = { ham: ham, pay: 0, elle: true, inv: ["elle inverter verisi"] }; degisti = true; } say++; }
+      else if (p && !p.kapsam && p.p > 0) { var v = Math.round(ham / (1 - p.p) * 100) / 100; if (I[dd] !== v || !E[dd] || E[dd].pay !== p.p) { I[dd] = v; E[dd] = { ham: ham, pay: p.p, inv: p.inv }; degisti = true; } say++; }
       else if (E[dd]) { I[dd] = ham; delete E[dd]; degisti = true; } }
     if (degisti) { g.set("iscGun", I); g.set("iscEk", E); app.save(g); } });
   return say;
 }
 function habAyar(app) { try { var r = app.findFirstRecordByFilter("fin_ayarlar", "anahtar = 'ges_ayar'"), d = JSON.parse(r.getString("deger") || "{}") || {}; return d.hab || {}; } catch (e) { return {}; } }
 // iSolarCloud'a gitmeden sınıflandırmayı ve düzeltmeyi yeniden uygular (elle sebep girilince, OSOS yüklenince)
+// Elle yüklenen inverter verisi (sahadan Excel): iSolarCloud'un eksik ya da düşük kaldığı inverter-günleri tamamlar (asla düşürmez).
+// O gün en az bir inverter elle tamamlandıysa santral günlük toplamı inverterlerin toplamı olur (pay tahmini yerine gerçek veri).
+function elleBirlestir(INV) { var E = INV.elle || {}, G = INV.gun = INV.gun || {}, T = {};
+  Object.keys(E).forEach(function (k) { Object.keys(E[k] || {}).forEach(function (d) { var v = +E[k][d]; if (!(v > 0)) return; G[k] = G[k] || {}; var a = +G[k][d] || 0;
+    if (v > a * 1.02 + 0.5) { G[k][d] = Math.round(v * 10) / 10; T[d] = 1; } }); });
+  var snVar = (INV.liste || []).some(function (x) { return x.sn; }), L = (INV.liste || []).filter(function (x) { return !/sil\s*$|silin|deleted/i.test(String(x.ad || "")) && (!snVar || x.sn); }), top = {};
+  Object.keys(T).forEach(function (d) { top[d] = Math.round(L.reduce(function (t, x) { return t + (+((G[x.k] || {})[d]) || 0); }, 0) * 100) / 100; });
+  return top; }
 function habUygula(app, rec, yg) { var INV = JSON.parse(rec.getString("inv") || "{}") || {}; if (!INV.liste) return null; var al = []; try { al = JSON.parse(rec.getString("alarm") || "[]") || []; } catch (e) { al = []; }
+  var ELT = elleBirlestir(INV);
   var gS = {}; Object.keys(INV.gun || {}).forEach(function (k) { Object.keys(INV.gun[k] || {}).forEach(function (d) { gS[d] = 1; }); });
-  var S = habHesap(INV, habAyar(app), metOku(app, Object.keys(gS)), al); INV.hab = S.hab; INV.habPay = S.pay; INV.hs = S.hs; INV.alarmSebep = S.alarm; rec.set("inv", INV); habYaz(app, S, yg || {}); return S; }
+  var S = habHesap(INV, habAyar(app), metOku(app, Object.keys(gS)), al); S.elleTop = ELT; INV.hab = S.hab; INV.habPay = S.pay; INV.hs = S.hs; INV.alarmSebep = S.alarm; INV.elleGun = Object.keys(ELT).sort(); rec.set("inv", INV); habYaz(app, S, yg || {}); return S; }
 function senk(app, zorla) {
   var rec; try { rec = app.findFirstRecordByFilter("isc_ayar", "anahtar = 'ana'"); } catch (e) { return { durum: "kurulmadi", mesaj: "iSolarCloud bağlantısı kurulmadı" }; }
   var A = { appkey: rec.getString("appkey"), secret: rec.getString("secret"), user: rec.getString("kullanici"), pass: rec.getString("sifre"), gw: rec.getString("gw") || "" };
@@ -148,4 +158,4 @@ function senk(app, zorla) {
     return { durum: "tamam", mesaj: Object.keys(yeni).length + " ay güncellendi", sonGun: sonGun };
   } catch (e) { rec.set("hata", String((e && e.message) || e)); rec.set("sonDeneme", new Date().toISOString()); try { app.save(rec); } catch (e2) {} return { durum: "hata", mesaj: String((e && e.message) || e) }; }
 }
-module.exports = { senk: senk, habHesap: habHesap, habYaz: habYaz, habUygula: habUygula, habListe: habListe, SEBEP: SEBEP };
+module.exports = { senk: senk, elleBirlestir: elleBirlestir, habHesap: habHesap, habYaz: habYaz, habUygula: habUygula, habListe: habListe, SEBEP: SEBEP };

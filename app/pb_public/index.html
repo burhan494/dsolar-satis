@@ -2257,7 +2257,7 @@ function gesGrafik(g, ay, P) {
   for (var d = 1; d <= gs; d++) { var k = String(d).padStart(2, "0"); mx = Math.max(mx, +I[k] || 0, +T[k] || 0); }
   var W = 620, Hh = 150, bw = W / gs, bars = "", cizgi = [];
   for (var d2 = 1; d2 <= gs; d2++) { var k2 = String(d2).padStart(2, "0"), v = +I[k2] || 0, t = +T[k2] || 0, h = v / mx * (Hh - 18), x = (d2 - 1) * bw;
-    var dus = t > 0 && v < 0.8 * t; bars += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + (dus ? "#f97316" : "#f59e0b") + '"><title>' + d2 + " " + AYLAR[+ay.slice(5, 7) - 1] + ": " + sayi(v) + " kWh" + (t ? " / teorik " + sayi(t) : "") + (g && g.iscEk && g.iscEk[k2] ? " · haberleşme düzeltmesi: ham " + sayi(g.iscEk[k2].ham) + " kWh, eksik pay %" + sayi(g.iscEk[k2].pay * 100) + " (" + (g.iscEk[k2].inv || []).join(", ") + ")" : "") + "</title></rect>";
+    var dus = t > 0 && v < 0.8 * t; bars += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (Hh - h).toFixed(1) + '" width="' + (bw - 2).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + (dus ? "#f97316" : "#f59e0b") + '"><title>' + d2 + " " + AYLAR[+ay.slice(5, 7) - 1] + ": " + sayi(v) + " kWh" + (t ? " / teorik " + sayi(t) : "") + (g && g.iscEk && g.iscEk[k2] && g.iscEk[k2].elle ? " · elle inverter verisiyle tamamlandı (iSolarCloud ham " + sayi(g.iscEk[k2].ham) + " kWh)" : g && g.iscEk && g.iscEk[k2] ? " · haberleşme düzeltmesi: ham " + sayi(g.iscEk[k2].ham) + " kWh, eksik pay %" + sayi(g.iscEk[k2].pay * 100) + " (" + (g.iscEk[k2].inv || []).join(", ") + ")" : "") + "</title></rect>";
     if (t > 0) cizgi.push((x + bw / 2).toFixed(1) + "," + (Hh - t / mx * (Hh - 18)).toFixed(1)); }
   return '<svg viewBox="0 0 ' + W + " " + (Hh + 16) + '" style="width:100%;height:auto;display:block">' + bars + (cizgi.length > 1 ? '<polyline points="' + cizgi.join(" ") + '" fill="none" stroke="#1d3557" stroke-width="1.5" stroke-dasharray="4 3"/>' : "") +
     '<text x="0" y="' + (Hh + 13) + '" font-size="10" fill="#5f6f82">1</text><text x="' + (W - 12) + '" y="' + (Hh + 13) + '" font-size="10" fill="#5f6f82">' + gs + "</text></svg>";
@@ -6452,7 +6452,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 99;
+var DS_SURUM = 100;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
@@ -8173,7 +8173,7 @@ function gesB(V) { var m = $("m"); if (!m || m.querySelector(".gbS")) return; GB
   var dk = gbKart(iK, /Dikkat gerektiren/), izg = gbKart(iK, /^\s*İnverterler/), isi = gbKart(iK, /Isı haritası/), glg = gbKart(iK, /Gölgeli konumdaki/), kp4 = iK.querySelector(".izgara");
   var say = M.R.length, nrm = M.R.filter(function (r) { return gbInvDurum(r, M)[0] === "ok"; }).length, kT = M.R.reduce(function (s, r) { return s + (+r.kayip || 0); }, 0), guc = +M.C.gucKw || 0;
   al("inverter", div("", "gbAn " + (M.taze ? "ok" : "es"), '<div class="gbAnB">' + gbI("sim", "s") + '<b>Anlık durum</b><span class="gbTz ' + (M.taze ? "ok" : "es") + '"><i></i>' + (M.taze ? "canlı · " + gbYasYaz(M.dkC) : "veri " + gbYasYaz(M.dkS)) + '</span></div><div class="gbAnV"><div><small>Santral gücü</small><b class="num">' + (M.taze ? sayi(guc / 1000, 2) + " MW" : "—") + "</b></div><div><small>Alarm</small><b class=\"num\">" + (M.taze ? +M.C.alarm || 0 : "—") + '</b></div><div><small>Kaynak</small><b>iSolarCloud</b></div></div><small class="gbNot">Anlık değer santral toplamıdır; iSolarCloud inverter bazında anlık veri vermiyor.</small>'));
-  var ih = al("inverter", div("", "gbKart", '<div class="gbKh">' + gbI("cubuk") + '<h3>Son 7 gün performansı</h3><small class="gbKs">akranlarının aynı günkü ortancasına göre</small></div>' +
+  var ih = al("inverter", div("", "gbKart", '<div class="gbKh">' + gbI("cubuk") + '<h3>Son 7 gün performansı</h3><small class="gbKs">akranlarının aynı günkü ortancasına göre</small>' + ((rol() === "yonetici" || yd("ges")) ? '<button type="button" class="btn sm" data-iselle style="margin-left:auto">Elle veri yükle (Excel)</button>' : "") + '</div>' +
     '<div class="gbIu"><div><small>Normal</small><b class="num">' + nrm + "/" + say + '</b></div><div><small>Sorunlu</small><b class="num' + (say - nrm ? " kt" : "") + '">' + (say - nrm) + '</b></div><div class="gbIu2"><small>Enerji kaybı</small><b class="num' + (kT ? " kt" : "") + '">' + gbMwh(kT, 2) + "</b><small>≈ " + sayi(kT * M.kw) + " ₺ matrah</small></div></div>" + gbHarita(V, M, true)));
   if (dk) al("inverter", dk);
   if (isi) { al("inverter", isi); var gz = 0; Array.prototype.forEach.call(isi.querySelectorAll("tbody tr"), function (r) { var ad = r.firstElementChild.textContent.trim(), rr = M.R.filter(function (x) { return x.x.ad === ad; })[0]; if (rr && gbInvDurum(rr, M)[0] === "ok") { r.classList.add("gbGz"); gz++; } });
@@ -10522,6 +10522,29 @@ function onyBagla() {
 (function () { if (typeof fkMudahale !== "function") return; var f0 = fkMudahale; fkMudahale = function (o) { var L = f0.apply(this, arguments), A = L.filter(function (x) { return x.kat === "onay"; }); if (!A.length) return L;
   var n = ONY.say || A.reduce(function (t, x) { return t + (parseInt(x.t, 10) || 0); }, 0); L = L.filter(function (x) { return x.kat !== "onay"; });
   L.push({ p: 80, sv: "p", kat: "onay", ik: A[0].ik, t: n + " onay bekliyor", d: A.map(function (x) { return x.t.replace(" onayınızı bekliyor", ""); }).join(" · "), h: "#onaylar", key: "onay:" + A.map(function (x) { return x.key; }).join("|"), neden: "onay" }); return L; }; })();
+
+/* v100: sahadan alınan inverter bazlı üretim Excel'i (İNV-n · ÜRETİM blokları) yüklenir; iSolarCloud'un eksik/düşük kaldığı günler tamamlanır */
+function iselleOku(wb) { var D = {};
+  wb.SheetNames.forEach(function (sn) { var R = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
+    R.forEach(function (r, ri) { (r || []).forEach(function (v, ci) { if (!(v instanceof Date)) return; var h = R[ri + 1] || []; if (String(h[ci] || "").trim() !== "İNVERTÖR NO") return;
+      var d = v.getFullYear() + String(v.getMonth() + 1).padStart(2, "0") + String(v.getDate()).padStart(2, "0");
+      for (var j = ri + 2; j < Math.min(R.length, ri + 40); j++) { var rr = R[j] || [], n = rr[ci];
+        if (typeof n === "string" && /İNV-\s*\d+/i.test(n)) { var k = +n.replace(/\D/g, ""), u = rr[ci + 2]; if (typeof u === "number") { (D[k] = D[k] || {})[d] = u; } }
+        else if (n instanceof Date || (typeof n === "string" && n.trim())) break; } }); }); });
+  return D; }
+document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-iselle]"); if (!b) return; e.preventDefault();
+  var inp = document.createElement("input"); inp.type = "file"; inp.accept = ".xlsx,.xls";
+  inp.onchange = function () { var f = inp.files[0]; if (!f) return; b.disabled = true; b.textContent = "Okunuyor…";
+    Promise.all([kutuphane("/xlsx.full.min.js", "XLSX").then(function () { return f.arrayBuffer(); }), api("/api/collections/isc_ayar/records?perPage=1&fields=inv")]).then(function (R) {
+      var wb = XLSX.read(R[0], { type: "array", cellDates: true }), D = iselleOku(wb), I = ((R[1].items || [])[0] || {}).inv || {}, map = {}, V = {}, gun = {}, eslesmeyen = [];
+      (I.liste || []).forEach(function (x) { if (/sil\s*$|silin|deleted/i.test(x.ad || "")) return; var m = String(x.ad || "").match(/(\d+)\s*$/); if (m) map[+m[1]] = x.k; });
+      Object.keys(D).forEach(function (n) { var k = map[n]; if (!k) { eslesmeyen.push("İNV-" + n); return; } V[k] = D[n]; Object.keys(D[n]).forEach(function (d) { gun[d] = 1; }); });
+      var G = Object.keys(gun).sort(); if (!G.length) throw new Error("Excel'de inverter verisi bulunamadı (tarih + 'İNVERTÖR NO' başlıklı bloklar bekleniyor).");
+      if (!confirm(Object.keys(V).length + " inverter · " + G.length + " gün (" + tarih(G[0].slice(0, 4) + "-" + G[0].slice(4, 6) + "-" + G[0].slice(6)) + " – " + tarih(G[G.length - 1].slice(0, 4) + "-" + G[G.length - 1].slice(4, 6) + "-" + G[G.length - 1].slice(6)) + ") yüklensin mi?\n\niSolarCloud'un eksik ya da düşük kaldığı günler bu veriyle tamamlanır; daha yüksek iSolarCloud değerleri değişmez." + (eslesmeyen.length ? "\nEşleşmeyen: " + eslesmeyen.join(", ") : ""))) return null;
+      b.textContent = "Yükleniyor…"; return api("/api/dsolar/isc-elle", { method: "POST", body: { veri: V } }); })
+      .then(function (r) { if (r) { toast(r.kayit + " değer yüklendi · " + r.tamamlananGun + " gün tamamlandı"); setTimeout(function () { location.reload(); }, 900); } else { b.disabled = false; b.textContent = "Elle veri yükle (Excel)"; } })
+      .catch(function (x) { b.disabled = false; b.textContent = "Elle veri yükle (Excel)"; hata(x); }); };
+  inp.click(); });
 ciz(); benYenile(); setInterval(benYenile, 600000);
 </script>
 </body>
