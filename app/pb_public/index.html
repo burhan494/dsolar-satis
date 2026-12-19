@@ -4654,8 +4654,10 @@ function scHesap(D, S, o) {
       var oa = z[1] ? y + "-" + z[1] : (+y + 1) + "-04", t = z[1] ? oa + "-17" : oa + "-30"; if (t < b || !A[oa]) return;
       Y.od += bor; ekle(oa, "Çıkış", "Kurumlar vergisi", bor, { t: t, ad: (z[1] ? (z[0] + 1) + ". çeyrek geçici vergi " : "Kurumlar vergisi beyanı ") + y + " (tahmini)", tutar: Math.round(bor), pb: "USD" }); }); });
   // v104 · açığı kapatma sırası: ortak cari borcu → ihtiyaçta varlık satışı → sermaye (60/40) → ihtiyaçta hisse satışı (sıra ayarlanabilir)
-  var net = ortakNet(D.OC || []), TOT = net.Burhan + net.Batur, P2 = ["Burhan", "Batur"], PAY = { Burhan: 0.6, Batur: 0.4 };
-  var borc = {}; P2.forEach(function (p) { borc[p] = Math.max(0, net[p] - PAY[p] * TOT); }); var borc0 = { Burhan: borc.Burhan, Batur: borc.Batur };
+  // D Solar: 60/40 dengesinin üstünde çekilen; DRK: 60/40'a bağlı değil, ortağın DRK'dan net çektiği tamamı
+  var OCd = (D.OC || []).filter(function (c) { return (c.sirket || "D Solar") !== "DRK"; }), OCr = (D.OC || []).filter(function (c) { return c.sirket === "DRK"; });
+  var net = ortakNet(OCd), netR = ortakNet(OCr), TOT = net.Burhan + net.Batur, P2 = ["Burhan", "Batur"], PAY = { Burhan: 0.6, Batur: 0.4 }, borcD = {};
+  var borc = {}; P2.forEach(function (p) { borcD[p] = { ds: Math.max(0, net[p] - PAY[p] * TOT), drk: Math.max(0, netR[p] || 0) }; borc[p] = borcD[p].ds + borcD[p].drk; }); var borc0 = { Burhan: borc.Burhan, Batur: borc.Batur };
   var sira = (S.kaynakSira && S.kaynakSira.length === 4 ? S.kaynakSira : ["cari", "varlik", "sermaye", "hisse"]), kap = S.kaynakKapali || {};
   var VI = o.varlik ? Object.keys(S.varlik || {}).map(function (id) { var v = S.varlik[id], vv = (D.V || []).filter(function (x) { return x.id === id; })[0]; return v && v.dahil && v.mod === "ihtiyac" && vv && vv.durum !== "Satıldı" ? { id: id, v: v, ad: vv.ad } : null; }).filter(Boolean).sort(function (p, q) { return (p.v.tarih || "") < (q.v.tarih || "") ? -1 : 1; }) : [];
   var HI = HS.filter(function (h) { return h.ihtiyac; }), K = { cari: { Burhan: 0, Batur: 0 }, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} };
@@ -4684,7 +4686,7 @@ function scHesap(D, S, o) {
   var B = 0, T = 0; sat.forEach(function (s) { if (s.bol) { B += s.bol.B; T += s.bol.T; } });
   var hKira = 0; sat.forEach(function (s) { hKira += s.x.git["Satılan hisse payı"] || 0; });
   return { sat: sat, A: A, aylar: N.aylar, top: top, B: B, T: T, enD: enD, enDg: enDg, son: kasaG, erkenT: erkenT, erkenOdeme: erkenOdeme, erkenTasarruf: erkenTasarruf,
-    K: K, borc0: borc0, borcSon: borc, hKira: hKira, girTop: sat.reduce(function (t, s) { return t + s.gir; }, 0) };
+    K: K, borc0: borc0, borcD: borcD, borcSon: borc, hKira: hKira, girTop: sat.reduce(function (t, s) { return t + s.gir; }, 0) };
 }
 function scYillar(R) { var Y = {}, L = [];
   R.sat.forEach(function (s) { var y = s.a.slice(0, 4); if (!Y[y]) { Y[y] = { y: y, bas: s.bas, gel: {}, git: {}, gelT: 0, gitT: 0, gir: 0, B: 0, T: 0, matrah: 0, kredi: 0, santral: 0, ilk: s.a }; L.push(Y[y]); }
@@ -4893,10 +4895,11 @@ function scElleBagla(D, S, Rg, tampon, kaydet) {
   ".scGB{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}";
   document.head.appendChild(st); })();
 /* ---------- v104 · açığı kapatma sırası, hisse satışları ve ortak özeti ---------- */
-var SC_KAY = { cari: ["Ortak cari borcu", "60/40 dengesine göre fazla çekilen önce geri gelir"], varlik: ["Varlık satışı", "Satış şekli 'İhtiyaç olunca' olan varlıklar (ayarlar)"], sermaye: ["Sermaye girişi (60/40)", "Kalan açığı ortaklar koyar"], hisse: ["Hisse satışı", "'İhtiyaç olunca' işaretli satışlar"] };
+var SC_KAY = { cari: ["Ortak cari borcu", "D Solar'da 60/40 dengesinin üstünde çekilen + DRK'dan çekilen önce geri gelir"], varlik: ["Varlık satışı", "Satış şekli 'İhtiyaç olunca' olan varlıklar (ayarlar)"], sermaye: ["Sermaye girişi (60/40)", "Kalan açığı ortaklar koyar"], hisse: ["Hisse satışı", "'İhtiyaç olunca' işaretli satışlar"] };
 function scKaynakKart(D, S, Rg, tampon) {
   var sira = S.kaynakSira && S.kaynakSira.length === 4 ? S.kaynakSira : ["cari", "varlik", "sermaye", "hisse"], kap = S.kaynakKapali || {}, K = Rg.K || {};
-  var ozet = { cari: "Başta: Burhan " + sayi(Rg.borc0.Burhan) + " $ · Batur " + sayi(Rg.borc0.Batur) + " $ fazla çekmiş" + ((K.cari.Burhan + K.cari.Batur) ? " → kapanan: B " + sayi(K.cari.Burhan) + " · Bt " + sayi(K.cari.Batur) + " $" : ""),
+  var bd = Rg.borcD || {}, bt = function (p) { var o = bd[p] || {}; return sayi(Rg.borc0[p]) + " $" + (o.drk ? " (D Solar " + sayi(o.ds) + " + DRK " + sayi(o.drk) + ")" : ""); };
+  var ozet = { cari: "Başta borç: Burhan " + bt("Burhan") + " · Batur " + bt("Batur") + ((K.cari.Burhan + K.cari.Batur) ? " → kapanan: B " + sayi(K.cari.Burhan) + " · Bt " + sayi(K.cari.Batur) + " $" : ""),
     varlik: K.varlik.length ? K.varlik.map(function (v) { return esc(v.ad) + " · " + ayAd(v.a) + " · " + sayi(v.usd) + " $"; }).join("<br>") : "Kullanılmadı",
     sermaye: K.sermaye ? sayi(K.sermaye) + " $ · Burhan " + sayi(Rg.B) + " · Batur " + sayi(Rg.T) : "Gerekmedi",
     hisse: (K.hisse || []).filter(function (z) { return z.h.ihtiyac; }).length ? K.hisse.filter(function (z) { return z.h.ihtiyac; }).map(function (z) { return esc(z.h.satan + " → " + z.h.alan) + " %" + sayi(z.h.oran * 100, 1) + " · " + ayAd(z.a); }).join("<br>") : "Kullanılmadı" };
@@ -4924,9 +4927,9 @@ function scOrtakOzet(D, S, Rg) {
   var R = ["Burhan", "Batur"].map(function (p) { return { p: p, b0: Rg.borc0[p] || 0, cari: K.cari[p] || 0, ser: p === "Burhan" ? Rg.B : Rg.T, elle: el(p), hk: (K.hkay || {})[p] || 0, hko: (K.hkoy || {})[p] || 0, son: (Rg.borcSon || {})[p] || 0 }; });
   var row = function (ad, f, neg) { return '<tr><td class="ilk">' + ad + "</td>" + R.map(function (r) { var v = f(r); return '<td class="' + (neg && v > 0 ? "ng" : "") + '">' + (v ? sayi(v) + " $" : "–") + "</td>"; }).join("") + "</tr>"; };
   return '<div class="card"><h3>Ortak özeti <small style="color:var(--muted);font-weight:500">5 yıl, seçili senaryo</small></h3><div class="ntk"><table class="nt2" style="min-width:420px"><thead><tr><th class="ilk"></th><th>Burhan</th><th>Batur</th></tr></thead><tbody>' +
-    row("Başta fazla çekilen (cari borç)", function (r) { return r.b0; }) + row("Kapattığı cari borç", function (r) { return r.cari; }) + row("Koyduğu sermaye (otomatik)", function (r) { return r.ser; }) + row("Elle girişleri", function (r) { return r.elle; }) +
+    row("Başta cari borç <small>D Solar 60/40 fazlası + DRK</small>", function (r) { return r.b0; }) + row("Kapattığı cari borç", function (r) { return r.cari; }) + row("Koyduğu sermaye (otomatik)", function (r) { return r.ser; }) + row("Elle girişleri", function (r) { return r.elle; }) +
     row("Hisse satışından şirkete koyduğu", function (r) { return r.hko; }) + row("Sattığı hissenin kayıp kirası", function (r) { return r.hk; }) + row("Dönem sonu cari <small>+ borç · − alacak</small>", function (r) { return Math.round(r.son); }, true) +
-    '</tbody></table></div><div class="not"><small>Fazla çekilen = ortak cari hareketlerinde 60/40 dengesinin üstünde alınan tutar. Hisse satışı kaybı satanın carisine yazılır; koyduğu para önce bu borçtan düşer.</small></div></div>';
+    '</tbody></table></div><div class="not"><small>D Solar’da cari borç = 60/40 dengesinin üstünde alınan tutar; DRK’dan çekilenin tamamı borç sayılır. Hisse satışı kaybı satanın carisine yazılır; koyduğu para önce bu borçtan düşer.</small></div></div>';
 }
 function scKaynakBagla(D, S, Rg, kaydet) {
   var kopya = function () { var S2 = JSON.parse(JSON.stringify(S)); (S2.hisse || []).forEach(function (h) { delete h._satildi; }); S2.hisse = S2.hisse || []; S2.kaynakSira = S2.kaynakSira && S2.kaynakSira.length === 4 ? S2.kaynakSira : ["cari", "varlik", "sermaye", "hisse"]; S2.kaynakKapali = S2.kaynakKapali || {}; return S2; },
@@ -6632,7 +6635,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 104;
+var DS_SURUM = 105;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
