@@ -4612,7 +4612,7 @@ function scHesap(D, S, o) {
   var kf = function (i, pb) { return pb === "USD" ? 1 : 1 / (kurC[i] || 1); };
   var A = {}; N.aylar.forEach(function (a) { A[a] = { gel: {}, git: {}, kal: [], matrah: 0, faiz: 0, gider: 0, kredi: 0, santral: 0 }; });
   var ekle = function (a, yon, g, usd, k) { if (!A[a] || !usd) return; var o2 = yon === "Giriş" ? A[a].gel : A[a].git; o2[g] = (o2[g] || 0) + usd; k.grup = g; k.usd = usd; k.yon = yon; A[a].kal.push(k); };
-  var KDVL = [], erkenT = 0, erkenOdeme = 0, erkenTasarruf = 0, erk = o.erken && S.erken && S.erken.banka && S.erken.tarih ? S.erken : null;
+  var KDVL = [], KDVI = [], erkenT = 0, erkenOdeme = 0, erkenTasarruf = 0, erk = o.erken && S.erken && S.erken.banka && S.erken.tarih ? S.erken : null;
   N.aylar.forEach(function (a) { var i = idx[a];
     N.A[a].kal.forEach(function (k0) { var k = Object.assign({}, k0), f = kf(i, k.pb), usd = k0.usd * f, m = k.id ? MM[k.id] : null;
       if (k.sabit && a >= S.kesinti) return;
@@ -4620,7 +4620,8 @@ function scHesap(D, S, o) {
       if (k.grup === "GES geliri") { if (/tahmini/.test(k.ad)) usd *= (1 + (o.uretim || 0)) * tarO(a.slice(0, 4)); var mt = usd / (1 + kdvO);
         A[a].matrah += mt;
         if (true) { var ka = ayEkle(a + "-01", 1); KDVL.push({ a: ka, d: a, usd: usd - mt, tl: (usd - mt) * KU.usd / kf(i, "TRY") }); if (0) ekle(ka, "Çıkış", "KDV (kira)", usd - mt, { t: ka + "-26", ad: "Kira KDV'si (" + ayAd(a) + " tahsilatı)", tutar: (k0.tutar || 0) - (k0.tutar || 0) / (1 + kdvO), pb: k0.pb }); }
-        if (a >= S.orhanBas) ekle(a, "Çıkış", "Orhan Bey payı", mt * (+S.orhanOran || 0), { t: k.t, ad: "Orhan Bey payı · %" + sayi((+S.orhanOran || 0) * 100) + " (KDV hariç kira üzerinden)", tutar: Math.round(mt * (+S.orhanOran || 0)), pb: "USD" }); }
+        if (a >= S.orhanBas) { var op = usd * (+S.orhanOran || 0); KDVI.push({ d: a, tl: (usd - mt) * (+S.orhanOran || 0) * KU.usd / kf(i, "TRY") });
+          ekle(a, "Çıkış", "Orhan Bey payı", op, { t: k.t, ad: "Orhan Bey payı · %" + sayi((+S.orhanOran || 0) * 100) + " (KDV dahil kira üzerinden; Orhan Bey fatura eder, KDV'si indirilir)", tutar: Math.round(op), pb: "USD" }); } }
       if (k.grup === "Kredi ödemeleri" && erk && m && (m.karsiTaraf || "") === erk.banka && a >= erk.tarih) { erkenT += usd; var an = scAnapara(m); erkenOdeme += an != null ? an * usd / (+m.tutar || 1) : usd; return; }
       if (k.grup === "Kredi ödemeleri") { A[a].kredi += usd; A[a].faiz += m ? scFaiz(m) * usd / (+m.tutar || 1) : 0; }
       if (k.grup === "Sabit giderler") { A[a].gider += usd; if (m && /santral/i.test(m.kategori || "")) A[a].santral += usd; }
@@ -4634,11 +4635,6 @@ function scHesap(D, S, o) {
   // geçen ay tahsil edilmiş kiranın KDV'si (ödeme günü henüz gelmediyse)
   if (true) D.M.forEach(function (m) { if (m.durum !== "Gerçekleşti" || grupOf(m) !== "GES geliri") return; var ma = m.tarih.slice(0, 7), od = ayEkle(ma + "-01", 1) + "-26";
     if (od < b || !A[od.slice(0, 7)]) return; var u = usdKarsilik(+m.tutar || 0, m.pb || "TRY", KU); KDVL.push({ a: od.slice(0, 7), d: ma, usd: u - u / (1 + kdvO), tl: (u - u / (1 + kdvO)) * KU.usd }); });
-  // v108 · kira KDV'si önce finansın girdiği devreden KDV alacağından mahsup edilir; alacak bitince nakit çıkışı olur
-  var KD = ((D.AY && D.AY.kdv_devreden && D.AY.kdv_devreden.kayitlar) || [])[0] || null, kdvBak = KD ? +KD.tutar || 0 : 0, kdvBit = null, kdvMah = 0;
-  KDVL.sort(function (x, y) { return x.a < y.a ? -1 : x.a > y.a ? 1 : 0; }).forEach(function (z) { if (KD && KD.donem && z.d <= KD.donem) return;
-    var t = Math.min(kdvBak, z.tl), kal = z.usd * (1 - (z.tl ? t / z.tl : 0)); kdvBak -= t; kdvMah += t;
-    if (kal > 0.5) { if (!kdvBit && KD) kdvBit = z.a; ekle(z.a, "Çıkış", "KDV (kira)", kal, { t: z.a + "-26", ad: "Kira KDV'si (" + ayAd(z.d) + " tahsilatı)" + (t ? " · bir kısmı devreden KDV'den mahsup" : ""), tutar: Math.round(z.tl - t), pb: "TRY" }); } });
   if (erk && erkenT > 0) { erkenTasarruf = erkenT - erkenOdeme; var ea = idx[erk.tarih] != null ? erk.tarih : ay0;
     ekle(ea, "Çıkış", "Kredi ödemeleri", erkenOdeme, { t: ea + "-15", ad: erk.banka + " erken kapama (kalan anapara)", tutar: Math.round(erkenOdeme), pb: "USD" }); A[ea].kredi += erkenOdeme; }
   if (o.varlik) Object.keys(S.varlik || {}).forEach(function (id) { var v = S.varlik[id], vv = (D.V || []).filter(function (x) { return x.id === id; })[0]; if (true || !v || !v.dahil || !vv || vv.durum === "Satıldı" || idx[v.tarih] == null) return;
@@ -4647,15 +4643,22 @@ function scHesap(D, S, o) {
   var PL = (S.plan || []).filter(function (q) { return q && q.acik && q.ay && idx[q.ay] != null && (o.varlik || q.tur !== "varlik"); }), HSV = [];
   PL.forEach(function (q) { var u = 0, pb = q.pb || (q.tur === "varlik" ? "TRY" : "USD"); if (q.tur !== "cevir" && q.tur !== "hisse") u = usdKarsilik(+q.tutar || 0, pb, KU) * kf(idx[q.ay], pb);
     if (q.tur === "hisse") { u = +q.tutar || 0; HSV.push(q); if (u > 0) ekle(q.ay, "Giriş", "Hisse satış bedeli", u, { t: q.ay + "-10", ad: (q.satan || "Burhan") + " → " + (q.alan || "Orhan Yılmaz") + " · santralin %" + sayi((+q.oran || 0) * 100, 1) + "'i", tutar: u, pb: "USD", plan: q.id });
-      var gb = S.orhanBas && S.orhanBas > q.ay ? S.orhanBas : q.ay; N.aylar.forEach(function (a) { if (a < gb) return; var k = A[a].matrah * (+q.oran || 0); if (k > 0) q._kayip = (q._kayip || 0) + k; if (k > 0) ekle(a, "Çıkış", "Satılan hisse payı", k, { t: a + "-20", ad: (q.alan || "Orhan Yılmaz") + " · satılan %" + sayi((+q.oran || 0) * 100, 1) + " pay", tutar: Math.round(k), pb: "USD" }); }); }
+      var gb = S.orhanBas && S.orhanBas > q.ay ? S.orhanBas : q.ay; N.aylar.forEach(function (a) { if (a < gb) return; var k = A[a].matrah * (1 + kdvO) * (+q.oran || 0); if (k > 0) { q._kayip = (q._kayip || 0) + k; KDVI.push({ d: a, tl: A[a].matrah * kdvO * (+q.oran || 0) * KU.usd / kf(idx[a], "TRY") }); } if (k > 0) ekle(a, "Çıkış", "Satılan hisse payı", k, { t: a + "-20", ad: (q.alan || "Orhan Yılmaz") + " · satılan %" + sayi((+q.oran || 0) * 100, 1) + " pay", tutar: Math.round(k), pb: "USD" }); }); }
     else if (q.tur === "sermaye") ekle(q.ay, "Giriş", "Sermaye girişi", u, { t: q.ay + "-12", ad: (q.kim || "") + " sermaye girişi", tutar: +q.tutar, pb: pb, plan: q.id });
     else if (q.tur === "borc") ekle(q.ay, "Giriş", "Ortak borç ödemesi", u, { t: q.ay + "-11", ad: (q.kim || "") + " ortak borcunu öder", tutar: +q.tutar, pb: pb, plan: q.id });
     else if (q.tur === "varlik") { var vv = (D.V || []).filter(function (x) { return x.id === q.varlikId; })[0]; ekle(q.ay, "Giriş", "Varlık satışı", u, { t: q.ay + "-15", ad: (vv ? vv.ad : "Varlık") + " satışı", tutar: +q.tutar, pb: pb, plan: q.id }); }
     q._usd = u; });
   var KAYIP = {}; PL.forEach(function (q) { if (q._kayip) KAYIP[q.id] = q._kayip; delete q._kayip; });
+  // v108/v111 · KDV: dönem dönem → indirilecek KDV (Orhan Bey ve satılan pay faturaları) devreden alacağa eklenir, kira KDV'si önce bu alacaktan düşülür; kalan ertesi ay 26'sında ödenir
+  var KD = ((D.AY && D.AY.kdv_devreden && D.AY.kdv_devreden.kayitlar) || [])[0] || null, kdvBak = KD ? +KD.tutar || 0 : 0, kdvBit = null, kdvMah = 0, kdvInd = 0, DON = {};
+  KDVL.forEach(function (z) { if (KD && KD.donem && z.d <= KD.donem) return; (DON[z.d] = DON[z.d] || { o: [], i: 0 }).o.push(z); });
+  KDVI.forEach(function (z) { if (KD && KD.donem && z.d <= KD.donem) return; (DON[z.d] = DON[z.d] || { o: [], i: 0 }).i += z.tl; });
+  Object.keys(DON).sort().forEach(function (d) { var X = DON[d]; kdvBak += X.i; kdvInd += X.i;
+    X.o.forEach(function (z) { var t = Math.min(kdvBak, z.tl), kal = z.usd * (1 - (z.tl ? t / z.tl : 0)); kdvBak -= t; kdvMah += t;
+      if (kal > 0.5) { if (!kdvBit && KD) kdvBit = z.a; ekle(z.a, "Çıkış", "KDV (kira)", kal, { t: z.a + "-26", ad: "Kira KDV'si (" + ayAd(z.d) + " tahsilatı)" + (t ? " · bir kısmı devreden KDV'den mahsup" : ""), tutar: Math.round(z.tl - t), pb: "TRY" }); } }); });
   // kurumlar vergisi: çeyreklik geçici vergi (Mayıs/Ağustos/Kasım 17) + yıllık beyan (Nisan sonu)
   var yil = {}; N.aylar.forEach(function (a) { var y = a.slice(0, 4), q = Math.floor((+a.slice(5, 7) - 1) / 3), x = A[a];
-    var kar = x.matrah - x.gider - x.faiz - (+S.amortUsd || 0) / 12 - ((x.git["Orhan Bey payı"]) || 0) - ((x.git["Satılan hisse payı"]) || 0);
+    var kar = x.matrah - x.gider - x.faiz - (+S.amortUsd || 0) / 12 - ((x.git["Orhan Bey payı"]) || 0) / (1 + kdvO) - ((x.git["Satılan hisse payı"]) || 0) / (1 + kdvO);
     yil[y] = yil[y] || { q: [0, 0, 0, 0], od: 0 }; yil[y].q[q] += kar; });
   Object.keys(yil).sort().forEach(function (y) { var Y = yil[y], kum = 0;
     [[0, "05"], [1, "08"], [2, "11"], [3, null]].forEach(function (z) { kum += Y.q[z[0]]; var bor = Math.max(0, kum * (+S.kv || 0)) - Y.od; if (bor <= 0) return;
@@ -4682,7 +4685,7 @@ function scHesap(D, S, o) {
     sat.push({ a: a, bas: bas, gel: gel, git: git, son: son, gir: 0, bol: null, kay: [], x: x, kasaG: son, plan: pg }); });
   var eksik = Math.max(0, Math.ceil((D.tampon - enD.v) / 1000) * 1000), hKira = 0; sat.forEach(function (s) { hKira += s.x.git["Satılan hisse payı"] || 0; });
   return { sat: sat, A: A, aylar: N.aylar, top: eksik, B: Math.round(eksik * 0.6), T: Math.round(eksik * 0.4), enD: enD, enDg: enD, son: kasa, erkenT: erkenT, erkenOdeme: erkenOdeme, erkenTasarruf: erkenTasarruf,
-    hsv: HSV, kayip: KAYIP, borc0: borc0, borcD: borcD, borcSon: borc, ser: ser, denk: (function () { var h = Math.max(ser.Burhan / 0.6, ser.Batur / 0.4); return { Burhan: Math.max(0, h * 0.6 - ser.Burhan), Batur: Math.max(0, h * 0.4 - ser.Batur) }; })(), adim: adim, hKira: hKira, girTop: 0, acik: null, kdv: { kayit: KD, mahsup: kdvMah, kalan: kdvBak, bitis: kdvBit }, K: { cari: {}, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} } };
+    hsv: HSV, kayip: KAYIP, borc0: borc0, borcD: borcD, borcSon: borc, ser: ser, denk: (function () { var h = Math.max(ser.Burhan / 0.6, ser.Batur / 0.4); return { Burhan: Math.max(0, h * 0.6 - ser.Burhan), Batur: Math.max(0, h * 0.4 - ser.Batur) }; })(), adim: adim, hKira: hKira, girTop: 0, acik: null, kdv: { kayit: KD, mahsup: kdvMah, kalan: kdvBak, bitis: kdvBit, indirilen: kdvInd }, K: { cari: {}, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} } };
 }
 function scYillar(R) { var Y = {}, L = [];
   R.sat.forEach(function (s) { var y = s.a.slice(0, 4); if (!Y[y]) { Y[y] = { y: y, bas: s.bas, gel: {}, git: {}, gelT: 0, gitT: 0, gir: 0, B: 0, T: 0, matrah: 0, kredi: 0, santral: 0, ilk: s.a }; L.push(Y[y]); }
@@ -4771,7 +4774,7 @@ function fSenaryo() {
           yl.map(function (y) { var z = (S.yil || {})[y] || {}, e = z.enf != null ? z.enf : S.enf, k = z.kur != null ? z.kur : S.kurArtis, t = z.tar != null ? z.tar : P0.artis;
             return '<tr data-yil="' + y + '"><td class="ilk">' + y + '</td><td><input class="scYe" inputmode="decimal" value="' + sayi(e * 100, 1) + '"></td><td><input class="scYk" inputmode="decimal" value="' + sayi(k * 100, 1) + '"></td><td><input class="scYr" inputmode="decimal" value="' + sayi(t * 100, 1) + '"></td></tr>'; }).join("") +
           '</tbody></table></div><button class="btn sm" id="scYo" type="button" style="margin:6px 0 4px">Önerilen değerleri doldur</button><div class="not"><small>Öneri: TCMB anketi ve IMF tahminlerine göre enflasyon 2027 %25 → 2029 sonrası %16; kur artışı enflasyonun biraz altında. Kur artışını enflasyona eşit girerseniz TL giderler dolar bazında hiç artmamış görünür. Elektrik tarifesi önerisi kur artışıyla aynıdır (kira dolar bazında sabit kalır).</small></div>'; })() +
-      '<div class="f2"><label>Orhan Bey payı başlangıcı<input type="month" id="scOb" value="' + esc(S.orhanBas) + '"></label><label>Orhan Bey payı % (KDV hariç kira)<input id="scOo" inputmode="decimal" value="' + sayi(S.orhanOran * 100, 1) + '"></label></div>' +
+      '<div class="f2"><label>Orhan Bey payı başlangıcı<input type="month" id="scOb" value="' + esc(S.orhanBas) + '"></label><label>Orhan Bey payı % (KDV dahil kira; Orhan Bey bu tutarı fatura eder)<input id="scOo" inputmode="decimal" value="' + sayi(S.orhanOran * 100, 1) + '"></label></div>' +
       '<div class="f2"><label>Kurumlar vergisi %<input id="scKv" inputmode="decimal" value="' + sayi(S.kv * 100, 1) + '"></label><label>Yıllık amortisman ($) <small>vergi matrahından düşülür</small><input id="scAm" inputmode="decimal" value="' + S.amortUsd + '"></label></div>' +
       '<div class="f2"><label>Kötü senaryo üretim farkı %<input id="scKt" inputmode="decimal" value="' + sayi(S.kotu * 100, 1) + '"></label><label>İyi senaryo üretim farkı %<input id="scIy" inputmode="decimal" value="' + sayi(S.iyi * 100, 1) + '"></label></div>' +
       '<label class="nVd"><input type="checkbox" id="scPc"' + (S.prsCikis !== false ? " checked" : "") + "> Personel çıkış maliyetini ekle (Personel kartlarındaki aktif herkes, azaltma ayından bir gün önce, ihbar ödenerek)</label>" +
@@ -6687,7 +6690,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 110;
+var DS_SURUM = 111;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
