@@ -1,7 +1,7 @@
 {
-  "surum": 111,
-  "paket": "surumler/dsolar-111.zip",
-  "sha256": "1e747fd1a33dad78e98d6f31b753b600213e6027e4f755b3ec2f2f5fd97cf0ec",
-  "imza": "SXeYbjF+ev8YoO9lakebT/4RPQC69eoNw2XVmM65R7My43SVWunf1c7c6mjvZOa5MCCB8UIZoH6hVhl4irwXcY0SRxiOpTK7EHuiwPSnBJ/vIusB3vRdmtnehZOKqU0jktD0XFOeSHwgKJlzDRs9uKwre0XjMh9bk/crkT6sr4Mn7yzbcYRezoYC+EXz7kosyGcDiQrF6IOzFSLGZoz58jCg1358g9nGig/vFFIDhNTXnRgr5al4wF4nr2PLYBMCaan2QarsOHmWAmCsdiiu7twR2azcuvSK7RWfBpydUDjO25BBNS0vbQfvX45vErC0xbC7lSfP1S8GS7LPV9NHBlqXtm5MDm0o/Hp18aT6+U2Tj22o7zBZdIoQpjOAeKH/BTNEPb9hy+A1JKyv/3ofs8E9ScvS8we5KbGWN2cgKtLmZb16837NN3c73+3jq8/YxeML0o4Gw4/ibCQcHz0l+Kk53ZOmMQdHABoHqQV9KpNV18FChFt/vAjHxD8bYtT0",
-  "not": "Finans senaryo: Orhan payı KDV dahil faturalanır, KDV'si indirilir"
+  "surum": 112,
+  "paket": "surumler/dsolar-112.zip",
+  "sha256": "44a9d5cf1c088463404fe12621022bbc99a6f31b39948623274fcc3ca5de0208",
+  "imza": "OPx+EDFvUfSadx6DW7HrzQEyHXGm/vPFzUKzmOjXM5OQL8NwLZIaL/PS3UdNfm7ltGgfSjaeeqIX0aKCiyGrzpr83/zeH8Kd49vgjGxmYP+YflaiiAVFSnQquX5ZKF8kPqRJkOu9S/52P41IR9IKtlAUz85rXJv5p4K4WZ0AQwU4TaCJucmFXfX2xCebLD7K9FTbhHQosZ/hkXSYCCfgYHdemC1Z5qtNHaV2T3cxzyOdm0R/+FwrnsuCfGPGuwHVl0VtJU9GBObhT2BQwT5/2Zu/3sFXuvDJFHJqnnOg/ne+kXvT+oKRtd35Z3GUKp1zW+DmdPns5DgtTibIbEiWU5rMXyYLzUACWcoGVMB7CJiRmc9sN6BS20fbKRkQIKpdU9r3f8tnoynq1NhuBLyA2n/zN5hvsHnRQUlX3cMDJYztasVzGLtWiEqZcUxC7jn/WctTf0dAJ/mn322o3QDMw4I/u786b78+YhZRW72uWV37AIcSJt9EQeiIISzY1dv2",
+  "not": "Finans senaryo: ay ay kasada giren ve çıkan kalemler"
 }
