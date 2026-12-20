@@ -4961,7 +4961,10 @@ function scPlanKart(D, S, Rg) {
     return '<div class="scGs' + (q.acik ? "" : " kapali") + '" data-pi="' + z.i + '"><label class="scGa"><input type="checkbox" class="scPc"' + (q.acik ? " checked" : "") + ' aria-label="Hesaba kat"></label><div class="scGt scPd" title="Düzenlemek için dokunun"><b>' + esc(ayAd(q.ay)) + " · " + scAdimBaslik(q, D) + "</b>" +
       (q.acik && Rg.adim[q.id] ? "<small>Sonra: " + esc(Rg.adim[q.id]) + "</small>" : "") + (q.tur === "hisse" && q.acik ? (function () { var gb = S.orhanBas > q.ay ? S.orhanBas : q.ay; return "<small>Kira kaybı " + ayAd(gb) + scDa(gb.slice(0, 4)) + " başlar · 5 yılda ≈ " + sayi((Rg.kayip || {})[q.id] || 0) + " $</small>"; })() : "") + '</div><div class="scGu">' + t + '</div><button class="scGx scPx" aria-label="Sil">✕</button></div>'; };
   var ayT = '<div class="ntk" style="max-height:420px;overflow:auto"><table class="nt2 scAyT" style="min-width:0"><thead><tr><th class="ilk">Ay</th><th>Giren</th><th>Çıkan</th><th>Plan</th><th>Ay sonu kasa</th></tr></thead><tbody>' +
-    Rg.sat.map(function (s) { return '<tr class="' + (s.son < 0 ? "ng" : "") + '"><td class="ilk">' + ayAd(s.a) + "</td><td>" + sayi((s.gel - s.plan) / 1000) + "k</td><td>" + sayi(s.git / 1000) + "k</td><td>" + (s.plan ? '<b style="color:#2563eb">+' + sayi(s.plan / 1000) + "k</b>" : "–") + '</td><td><b>' + sayi(s.son / 1000) + "k</b>" + (s.son < 0 ? "<small>" + sayi(-s.son) + " $ eksik</small>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    Rg.sat.map(function (s, si) { var det = function (yon, ob) { var G = Object.keys(ob).filter(function (g) { return ob[g] > 0.5; }).sort(function (x, y) { return ob[y] - ob[x]; });
+        return G.length ? G.map(function (g) { var K = s.x.kal.filter(function (k) { return k.yon === yon && k.grup === g; }); return '<div class="scDg"><b>' + esc(g) + "</b><b>" + sayi(ob[g]) + " $</b></div>" + (K.length > 1 || (K[0] && K[0].ad && K[0].ad !== g) ? K.map(function (k) { return '<div class="scDk"><span>' + esc(k.ad || g) + "</span><span>" + sayi(k.usd) + " $</span></div>"; }).join("") : ""); }).join("") : '<div class="scDk"><span>–</span></div>'; };
+      return '<tr class="scAr' + (s.son < 0 ? " ng" : "") + '" data-ar="' + si + '"><td class="ilk">' + ayAd(s.a) + ' <span class="scAo">▾</span></td><td>' + sayi((s.gel - s.plan) / 1000) + "k</td><td>" + sayi(s.git / 1000) + "k</td><td>" + (s.plan ? '<b style="color:#2563eb">+' + sayi(s.plan / 1000) + "k</b>" : "–") + '</td><td><b>' + sayi(s.son / 1000) + "k</b>" + (s.son < 0 ? "<small>" + sayi(-s.son) + " $ eksik</small>" : "") + "</td></tr>" +
+        '<tr class="scAd" data-ad="' + si + '" hidden><td colspan="5"><div class="scDi"><div><h5>Girenler · ' + sayi(s.gel) + ' $</h5>' + det("Giriş", s.x.gel) + '</div><div><h5>Çıkanlar · ' + sayi(s.git) + ' $</h5>' + det("Çıkış", s.x.git) + "</div></div></td></tr>"; }).join("") + "</tbody></table></div>";
   return '<div class="card" id="scPl"><h3>Plan defteri <small style="color:var(--muted);font-weight:500">adımları sen yaz, kasa aşağıda ay ay</small></h3><div style="padding:0 14px 12px">' +
     '<div class="scOz">' + oz("Burhan") + oz("Batur") + "</div>" + (function () { var k = Rg.kdv || {}; return '<div class="not" style="padding:0 0 6px"><small>' + (k.kayit ? "Devreden KDV alacağı: " + sayi(+k.kayit.tutar || 0) + " ₺ (" + ayAd(k.kayit.donem) + " beyannamesi). Kira KDV'si bundan mahsup ediliyor" + (k.bitis ? "; alacak " + ayAd(k.bitis) + "'da bitiyor, sonrasında KDV nakit ödenir." : "; 5 yıl içinde bitmiyor.") : "Devreden KDV alacağı girilmemiş: kira KDV'si nakit ödenecek sayılıyor. Finans › Hesaplar'dan girin.") + "</small></div>"; })() +
     '<div class="scGL">' + (L.length ? L.map(sat).join("") : '<div class="bos" style="border:0;padding:8px 0">Henüz adım yok. Aşağıdan ekleyin.</div>') + "</div>" +
@@ -4973,7 +4976,7 @@ function scPlanKart(D, S, Rg) {
     '<label>Tutar<input id="scPu" inputmode="decimal" placeholder="0"></label><label data-pf="pb">Para<select id="scPp">' + sec([["USD", "$"], ["TRY", "₺"], ["EUR", "€"]], "USD") + '</select></label>' +
     '<button class="btn pri" id="scPe">Ekle</button></div>' +
     '<div class="not"><small>Şirkete giren para önce o ortağın borcunu kapatır; fazlası şirketin ortağa borcu olur. "Alacağı sermayeye çevir" kasaya para sokmaz, bu borcu sermayeye çevirir. Hisse satışında satılan pay kadar santral kirası Orhan Bey payı başlangıcından itibaren şirketten çıkar.</small></div>' +
-    "<h4 style=\"margin:12px 0 6px\">Ay ay kasa</h4>" + ayT + "</div></div>";
+    "<h4 style=\"margin:12px 0 6px;display:flex;align-items:center;gap:8px\">Ay ay kasa <small style=\"font-weight:500;color:var(--muted)\">aya dokununca giren ve çıkan kalemler açılır</small><button class=\"btn sm\" id=\"scAt\" style=\"margin-left:auto\">Tümünü aç</button></h4>" + ayT + "</div></div>";
 }
 function scPlanBagla(D, S, Rg, kaydet) {
   if (!$("scPl")) return;
@@ -5000,9 +5003,12 @@ function scPlanBagla(D, S, Rg, kaydet) {
   Array.prototype.forEach.call(document.querySelectorAll("[data-pi]"), function (r) { var i = +r.dataset.pi;
     r.querySelector(".scPc").onchange = function () { var S2 = kopya(); S2.plan[i].acik = this.checked; odak(); kaydet(S2); };
     r.querySelector(".scPx").onclick = function () { if (!confirm("Bu adım silinsin mi?")) return; var S2 = kopya(); S2.plan.splice(i, 1); odak(); kaydet(S2); }; });
+  Array.prototype.forEach.call(document.querySelectorAll(".scAr"), function (tr) { tr.onclick = function () { var d = document.querySelector('[data-ad="' + tr.dataset.ar + '"]'); d.hidden = !d.hidden; tr.classList.toggle("acik", !d.hidden); }; });
+  if ($("scAt")) $("scAt").onclick = function () { var L = document.querySelectorAll(".scAd"), ac = Array.prototype.some.call(L, function (d) { return d.hidden; }); Array.prototype.forEach.call(L, function (d) { d.hidden = !ac; }); Array.prototype.forEach.call(document.querySelectorAll(".scAr"), function (t) { t.classList.toggle("acik", ac); }); this.textContent = ac ? "Tümünü kapat" : "Tümünü aç"; if (ac) { var k = document.querySelector(".scAyT").parentNode; k.style.maxHeight = "none"; } };
   if (SC.odak) { var id = SC.odak; SC.odak = null; setTimeout(function () { var k = $(id); if (k) k.scrollIntoView({ block: "start" }); }, 30); }
 }
 (function () { var st = document.createElement("style"); st.textContent =
+  ".scAr{cursor:pointer}.scAr .scAo{color:var(--muted);font-size:11px;display:inline-block;transition:transform .15s}.scAr.acik .scAo{transform:rotate(180deg)}.scAd td{background:#f8fafc!important;white-space:normal!important;text-align:left!important}.scDi{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:6px 2px}.scDi h5{margin:0 0 4px;font-size:12px;color:#0e1f3d}.scDg{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:4px;border-top:1px solid #e3e8ef;padding-top:3px}.scDk{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);padding-left:8px}.scDk span:first-child{overflow:hidden;text-overflow:ellipsis}@media(max-width:640px){.scDi{grid-template-columns:1fr}}" +
   ".scPF{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 8px;margin:10px 0;align-items:end}.scPF label{font-size:12px}.scPF #scPe{grid-column:span 4}" +
   "@media(max-width:640px){.scPF{grid-template-columns:1fr 1fr}.scPF #scPe{grid-column:1/-1}}" +
   "#scPl .scGt small{display:block}.scYt input{width:80px;min-height:34px}" + ".scAyT td,.scAyT th{white-space:nowrap}.scAyT tr.ng td{background:#fef2f2;color:#991b1b}.scAyT small{display:block;font-size:11px}";
@@ -6690,7 +6696,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 111;
+var DS_SURUM = 112;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
