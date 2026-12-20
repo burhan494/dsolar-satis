@@ -4579,7 +4579,7 @@ function tekOnayBagla(MM, sonra) {
 
 /* ---------- v54 Finans · 5 yıllık senaryo (yalnız ortak/yönetici) ---------- */
 var SC = { gor: "yil", sen: "baz" };
-var SC_GEL = ["Sermaye girişi (elle)", "Hisse satış bedeli (şirkete)", "GES geliri", "Varlık satışı", "Cari alacak", "Çek tahsilatı", "Proje tahsilatı", "Finansman"];
+var SC_GEL = ["Hisse satış bedeli", "Sermaye girişi", "Ortak borç ödemesi", "GES geliri", "Varlık satışı", "Cari alacak", "Çek tahsilatı", "Proje tahsilatı", "Finansman"];
 var SC_GID = ["Satılan hisse payı", "Sabit giderler", "Personel çıkış", "Kredi ödemeleri", "Kredi kartları", "Cari ödemeler", "KDV (kira)", "Kurumlar vergisi", "Orhan Bey payı", "Ortaklara ödeme"];
 function scDa(a) { var y = +String(a).slice(-1); return [0, 6, 9].indexOf(y) >= 0 ? "'da" : "'de"; } /* 2026'da, 2027'de … (ayAd yılla biter) */
 function scVarsayilan(V, AY) {
@@ -4634,18 +4634,15 @@ function scHesap(D, S, o) {
     ekle(ea, "Çıkış", "Kredi ödemeleri", erkenOdeme, { t: ea + "-15", ad: erk.banka + " erken kapama (kalan anapara)", tutar: Math.round(erkenOdeme), pb: "USD" }); A[ea].kredi += erkenOdeme; }
   if (o.varlik) Object.keys(S.varlik || {}).forEach(function (id) { var v = S.varlik[id], vv = (D.V || []).filter(function (x) { return x.id === id; })[0]; if (true || !v || !v.dahil || !vv || vv.durum === "Satıldı" || idx[v.tarih] == null) return;
     var u = usdKarsilik(+v.tutar || 0, v.pb || "TRY", KU) * kf(idx[v.tarih], v.pb || "TRY"); ekle(v.tarih, "Giriş", "Varlık satışı", u, { t: v.tarih + "-15", ad: vv.ad + " satışı (senaryo)", tutar: +v.tutar, pb: v.pb }); });
-  // v103 · elle sermaye girişleri ("ya olursa"; gerçek kayıtlara yazılmaz)
-  if (o.elle !== false) (S.girisler || []).forEach(function (g) { if (!g || !g.acik || !g.ay || idx[g.ay] == null || !(+g.tutar > 0)) return;
-    var u = usdKarsilik(+g.tutar, g.pb || "USD", KU) * kf(idx[g.ay], g.pb || "USD");
-    ekle(g.ay, "Giriş", "Sermaye girişi (elle)", u, { t: g.ay + "-01", ad: (g.kim || "Sermaye") + " · elle giriş (senaryo)", tutar: +g.tutar, pb: g.pb || "USD", elle: true, kim: g.kim || "" }); });
-  // v104 · hisse satışları: alıcının payı kadar kira şirketten çıkar; kaybı satanın carisine yazılır
-  var HS = o.hisse === false ? [] : (S.hisse || []).filter(function (h) { return h && h.acik && +h.oran > 0; }), hisseUygula = function (h, satAy, sadeceSonra) {
-    var gb = h.gelirBas && h.gelirBas > satAy ? h.gelirBas : satAy; h._satildi = satAy;
-    N.aylar.forEach(function (a) { if (a < gb || (sadeceSonra && a <= satAy)) return; var x = A[a], u = x.matrah * (+h.oran); if (!(u > 0)) return;
-      ekle(a, "Çıkış", "Satılan hisse payı", u, { t: a + "-20", ad: (h.alan || "Alıcı") + " · satılan %" + sayi(h.oran * 100, 1) + " pay (" + (h.satan || "") + "'dan)", tutar: Math.round(u), pb: "USD" });
-      x.hk = x.hk || {}; x.hk[h.satan] = (x.hk[h.satan] || 0) + u; }); };
-  HS.forEach(function (h) { h._satildi = null; if (!h.ay || idx[h.ay] == null) h.ay = N.aylar[0]; if (!h.gelirBas) h.gelirBas = S.orhanBas; { hisseUygula(h, h.ay, false);
-    if (h.sirketeKoy && +h.fiyat > 0) { ekle(h.ay, "Giriş", "Hisse satış bedeli (şirkete)", +h.fiyat, { t: h.ay + "-15", ad: (h.satan || "") + " hisse satış bedelini şirkete koyar (" + (h.alan || "") + ")", tutar: +h.fiyat, pb: "USD", hisseKoy: h.satan }); } } });
+  // v107 · plan defteri: adımları kullanıcı yazar (hisse satışı, sermaye, ortak borç ödemesi, alacağı sermayeye çevirme, varlık satışı); otomatik doldurma yok
+  var PL = (S.plan || []).filter(function (q) { return q && q.acik && q.ay && idx[q.ay] != null && (o.varlik || q.tur !== "varlik"); }), HSV = [];
+  PL.forEach(function (q) { var u = 0, pb = q.pb || (q.tur === "varlik" ? "TRY" : "USD"); if (q.tur !== "cevir" && q.tur !== "hisse") u = usdKarsilik(+q.tutar || 0, pb, KU) * kf(idx[q.ay], pb);
+    if (q.tur === "hisse") { u = +q.tutar || 0; HSV.push(q); if (u > 0) ekle(q.ay, "Giriş", "Hisse satış bedeli", u, { t: q.ay + "-10", ad: (q.satan || "Burhan") + " → " + (q.alan || "Orhan Yılmaz") + " · santralin %" + sayi((+q.oran || 0) * 100, 1) + "'i", tutar: u, pb: "USD", plan: q.id });
+      var gb = S.orhanBas && S.orhanBas > q.ay ? S.orhanBas : q.ay; N.aylar.forEach(function (a) { if (a < gb) return; var k = A[a].matrah * (+q.oran || 0); if (k > 0) ekle(a, "Çıkış", "Satılan hisse payı", k, { t: a + "-20", ad: (q.alan || "Orhan Yılmaz") + " · satılan %" + sayi((+q.oran || 0) * 100, 1) + " pay", tutar: Math.round(k), pb: "USD" }); }); }
+    else if (q.tur === "sermaye") ekle(q.ay, "Giriş", "Sermaye girişi", u, { t: q.ay + "-12", ad: (q.kim || "") + " sermaye girişi", tutar: +q.tutar, pb: pb, plan: q.id });
+    else if (q.tur === "borc") ekle(q.ay, "Giriş", "Ortak borç ödemesi", u, { t: q.ay + "-11", ad: (q.kim || "") + " ortak borcunu öder", tutar: +q.tutar, pb: pb, plan: q.id });
+    else if (q.tur === "varlik") { var vv = (D.V || []).filter(function (x) { return x.id === q.varlikId; })[0]; ekle(q.ay, "Giriş", "Varlık satışı", u, { t: q.ay + "-15", ad: (vv ? vv.ad : "Varlık") + " satışı", tutar: +q.tutar, pb: pb, plan: q.id }); }
+    q._usd = u; });
   // kurumlar vergisi: çeyreklik geçici vergi (Mayıs/Ağustos/Kasım 17) + yıllık beyan (Nisan sonu)
   var yil = {}; N.aylar.forEach(function (a) { var y = a.slice(0, 4), q = Math.floor((+a.slice(5, 7) - 1) / 3), x = A[a];
     var kar = x.matrah - x.gider - x.faiz - (+S.amortUsd || 0) / 12 - ((x.git["Orhan Bey payı"]) || 0) - ((x.git["Satılan hisse payı"]) || 0);
@@ -4654,40 +4651,27 @@ function scHesap(D, S, o) {
     [[0, "05"], [1, "08"], [2, "11"], [3, null]].forEach(function (z) { kum += Y.q[z[0]]; var bor = Math.max(0, kum * (+S.kv || 0)) - Y.od; if (bor <= 0) return;
       var oa = z[1] ? y + "-" + z[1] : (+y + 1) + "-04", t = z[1] ? oa + "-17" : oa + "-30"; if (t < b || !A[oa]) return;
       Y.od += bor; ekle(oa, "Çıkış", "Kurumlar vergisi", bor, { t: t, ad: (z[1] ? (z[0] + 1) + ". çeyrek geçici vergi " : "Kurumlar vergisi beyanı ") + y + " (tahmini)", tutar: Math.round(bor), pb: "USD" }); }); });
-  // v104 · açığı kapatma sırası: ortak cari borcu → ihtiyaçta varlık satışı → sermaye (60/40) → ihtiyaçta hisse satışı (sıra ayarlanabilir)
-  // D Solar: 60/40 dengesinin üstünde çekilen; DRK: 60/40'a bağlı değil, ortağın DRK'dan net çektiği tamamı
+  // ortak defteri: başta D Solar 60/40 fazlası + DRK'dan çekilen = ortağın borcu; şirkete giren para önce bu borcu kapatır, fazlası şirketin ortağa borcu olur
   var OCd = (D.OC || []).filter(function (c) { return (c.sirket || "D Solar") !== "DRK"; }), OCr = (D.OC || []).filter(function (c) { return c.sirket === "DRK"; });
-  var net = ortakNet(OCd), netR = ortakNet(OCr), TOT = net.Burhan + net.Batur, P2 = ["Burhan", "Batur"], PAY = { Burhan: 0.6, Batur: 0.4 }, borcD = {};
-  var borc = {}; P2.forEach(function (p) { borcD[p] = { ds: Math.max(0, net[p] - PAY[p] * TOT), drk: Math.max(0, netR[p] || 0) }; borc[p] = borcD[p].ds + borcD[p].drk; }); var borc0 = { Burhan: borc.Burhan, Batur: borc.Batur };
-  var sira = ["cari", "varlik", "sermaye"], kap = {};
-  var VI = o.varlik ? Object.keys(S.varlik || {}).map(function (id) { var v = S.varlik[id], vv = (D.V || []).filter(function (x) { return x.id === id; })[0]; return v && v.dahil && vv && vv.durum !== "Satıldı" ? { id: id, v: v, ad: vv.ad } : null; }).filter(Boolean) : [];
-  var HI = [], K = { cari: { Burhan: 0, Batur: 0 }, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} };
-  var kasa = D.kasa0, sat = [], top = 0, enD = null, enDg = null, kasaG = D.kasa0;
-  N.aylar.forEach(function (a) { var x = A[a], gel = 0, git = 0; Object.keys(x.gel).forEach(function (g) { gel += x.gel[g]; }); Object.keys(x.git).forEach(function (g) { git += x.git[g]; });
-    x.kal.sort(function (p, q) { return p.t < q.t ? -1 : 1; });
-    // bu ayın elle girişleri ve hisse bedelleri önce o ortağın cari borcundan düşer; satılan hissenin kaybı satanın carisine yazılır
-    x.kal.forEach(function (k) { var p = k.elle ? (/^Burhan/.test(k.kim) ? "Burhan" : /^Batur/.test(k.kim) ? "Batur" : "") : k.hisseKoy || "";
-      if (k.elle) K.elle[k.kim || "Diğer"] = (K.elle[k.kim || "Diğer"] || 0) + k.usd;
-      if (k.elle && /60\/40/.test(k.kim || "")) { var b2 = ortakBol(net.Burhan, net.Batur, k.usd); net.Burhan -= b2.B; net.Batur -= b2.T; P2.forEach(function (q) { borc[q] -= (q === "Burhan" ? b2.B : b2.T); }); }
-      if (p && borc[p] != null) { borc[p] -= k.usd; net[p] -= k.usd; if (k.hisseKoy) K.hkoy[p] = (K.hkoy[p] || 0) + k.usd; } });
-    Object.keys(x.hk || {}).forEach(function (p) { if (borc[p] != null) borc[p] += x.hk[p]; K.hkay[p] = (K.hkay[p] || 0) + x.hk[p]; });
-    var bas = kasa, son = bas + gel - git, gir = 0, bol = null, kay = [], ihtiyac = D.tampon - son; kasaG += gel - git;
-    if (ihtiyac > 0) sira.forEach(function (ks) { if (ihtiyac <= 0 || kap[ks]) return;
-      if (ks === "cari") P2.slice().sort(function (p, q) { return borc[q] - borc[p]; }).forEach(function (p) { if (ihtiyac <= 0) return; var t = Math.min(ihtiyac, borc[p] || 0); if (t < 1) return;
-        borc[p] -= t; net[p] -= t; ihtiyac -= t; gir += t; K.cari[p] += t; kay.push(["cari", p + " cari borcunu kapatır", t]); });
-      if (ks === "varlik") VI.forEach(function (z) { if (ihtiyac <= 0 || z.sat) return; var u = usdKarsilik(+z.v.tutar || 0, z.v.pb || "TRY", KU) * kf(idx[a], z.v.pb || "TRY"); if (!(u > 0)) return;
-        z.sat = a; ihtiyac -= u; gir += u; K.varlik.push({ ad: z.ad, a: a, usd: u }); kay.push(["varlik", z.ad + " satışı", u]); });
-      if (ks === "sermaye") { var g = Math.ceil(ihtiyac / 1000) * 1000; bol = ortakBol(net.Burhan, net.Batur, g); net.Burhan -= bol.B; net.Batur -= bol.T; top += g; K.sermaye += g; ihtiyac -= g; gir += g; kay.push(["sermaye", "Sermaye girişi (B " + sayi(bol.B) + " · Bt " + sayi(bol.T) + ")", g]); }
-      if (ks === "hisse") HI.forEach(function (h) { if (ihtiyac <= 0 || h._satildi || (h.ay && a < h.ay)) return; hisseUygula(h, a, true); var f = h.sirketeKoy ? +h.fiyat || 0 : 0;
-        K.hisse.push({ h: h, a: a }); if (f > 0) { ihtiyac -= f; gir += f; K.hkoy[h.satan] = (K.hkoy[h.satan] || 0) + f; if (borc[h.satan] != null) borc[h.satan] -= f; }
-        kay.push(["hisse", (h.satan || "") + " → " + (h.alan || "") + " %" + sayi(h.oran * 100, 1) + " hisse satışı" + (f ? "" : " (bedel şirkete girmez)"), f]); }); });
-    kasa = son + gir; if (!enD || son < enD.v) enD = { a: a, v: son }; if (!enDg || kasaG < enDg.v) enDg = { a: a, v: kasaG };
-    sat.push({ a: a, bas: bas, gel: gel, git: git, son: son, gir: gir, bol: bol, kay: kay, x: x, kasaG: kasaG }); });
-  HS.filter(function (h) { return h._satildi; }).forEach(function (h) { K.hisse.push({ h: h, a: h._satildi }); });
-  var B = 0, T = 0; sat.forEach(function (s) { if (s.bol) { B += s.bol.B; T += s.bol.T; } });
-  var hKira = 0, acik = null; sat.forEach(function (s) { hKira += s.x.git["Satılan hisse payı"] || 0; var v = s.son + s.gir; if (v < -1 && (!acik || v < acik.v)) acik = { a: s.a, v: v }; });
-  return { sat: sat, A: A, aylar: N.aylar, top: top, B: B, T: T, enD: enD, enDg: enDg, son: kasaG, erkenT: erkenT, erkenOdeme: erkenOdeme, erkenTasarruf: erkenTasarruf,
-    K: K, acik: acik, borc0: borc0, borcD: borcD, borcSon: borc, hKira: hKira, girTop: sat.reduce(function (t, s) { return t + s.gir; }, 0) };
+  var net = ortakNet(OCd), netR = ortakNet(OCr), TOT = net.Burhan + net.Batur, P2 = ["Burhan", "Batur"], PAY = { Burhan: 0.6, Batur: 0.4 }, borcD = {}, borc = {}, ser = { Burhan: 0, Batur: 0 };
+  P2.forEach(function (p) { borcD[p] = { ds: Math.max(0, net[p] - PAY[p] * TOT), drk: Math.max(0, netR[p] || 0) }; borc[p] = borcD[p].ds + borcD[p].drk; }); var borc0 = { Burhan: borc.Burhan, Batur: borc.Batur }, adim = {};
+  var durum = function (p) { var v = borc[p]; return v > 0.5 ? p + " şirkete " + sayi(v) + " $ borçlu" : v < -0.5 ? "şirket " + p + "'a " + sayi(-v) + " $ borçlu" : p + (p === "Burhan" ? "'ın" : "'un") + " borcu yok"; };
+  var gir = function (p, u, sermayeMi) { var k = Math.min(Math.max(borc[p], 0), u); borc[p] -= sermayeMi ? k : u; if (sermayeMi) ser[p] += u - k; };
+  PL.slice().sort(function (x, y) { return x.ay < y.ay ? -1 : x.ay > y.ay ? 1 : 0; }).forEach(function (q) { var kim = q.tur === "hisse" ? (q.satan || "Burhan") : q.kim || "";
+    var hedef = /60\/40/.test(kim) ? [["Burhan", 0.6], ["Batur", 0.4]] : P2.indexOf(kim) >= 0 ? [[kim, 1]] : [];
+    hedef.forEach(function (h) { var p = h[0], u = (q.tur === "cevir" ? +q.tutar || 0 : q._usd || 0) * h[1];
+      if (q.tur === "hisse" || q.tur === "borc") gir(p, u, false);
+      else if (q.tur === "sermaye") gir(p, u, true);
+      else if (q.tur === "cevir") { var t = Math.min(u, Math.max(-borc[p], 0)); borc[p] += t; ser[p] += t; } });
+    adim[q.id] = hedef.map(function (h) { return durum(h[0]) + (ser[h[0]] ? " · sermayesi " + sayi(ser[h[0]]) + " $" : ""); }).join(" · "); });
+  var kasa = D.kasa0, sat = [], enD = null;
+  N.aylar.forEach(function (a) { var x = A[a], gel = 0, git = 0, pg = 0; Object.keys(x.gel).forEach(function (g) { gel += x.gel[g]; }); Object.keys(x.git).forEach(function (g) { git += x.git[g]; });
+    x.kal.sort(function (p, q) { return p.t < q.t ? -1 : 1; }); x.kal.forEach(function (k) { if (k.plan) pg += k.usd; });
+    var bas = kasa, son = bas + gel - git; kasa = son; if (!enD || son < enD.v) enD = { a: a, v: son };
+    sat.push({ a: a, bas: bas, gel: gel, git: git, son: son, gir: 0, bol: null, kay: [], x: x, kasaG: son, plan: pg }); });
+  var eksik = Math.max(0, Math.ceil((D.tampon - enD.v) / 1000) * 1000), hKira = 0; sat.forEach(function (s) { hKira += s.x.git["Satılan hisse payı"] || 0; });
+  return { sat: sat, A: A, aylar: N.aylar, top: eksik, B: Math.round(eksik * 0.6), T: Math.round(eksik * 0.4), enD: enD, enDg: enD, son: kasa, erkenT: erkenT, erkenOdeme: erkenOdeme, erkenTasarruf: erkenTasarruf,
+    hsv: HSV, borc0: borc0, borcD: borcD, borcSon: borc, ser: ser, adim: adim, hKira: hKira, girTop: 0, acik: null, K: { cari: {}, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} } };
 }
 function scYillar(R) { var Y = {}, L = [];
   R.sat.forEach(function (s) { var y = s.a.slice(0, 4); if (!Y[y]) { Y[y] = { y: y, bas: s.bas, gel: {}, git: {}, gelT: 0, gitT: 0, gir: 0, B: 0, T: 0, matrah: 0, kredi: 0, santral: 0, ilk: s.a }; L.push(Y[y]); }
@@ -4712,7 +4696,7 @@ function fSenaryo() {
     var K = kasaHesap(H, bakiyeler(H, M.filter(function (m) { return m.durum === "Gerçekleşti"; })), KU);
     var tampon = AY.nakit_ayar && AY.nakit_ayar.tamponUsd != null ? +AY.nakit_ayar.tamponUsd : AY.beacon_genel && AY.beacon_genel.tampon ? Math.round(usdKarsilik(+AY.beacon_genel.tampon.tutar || 0, AY.beacon_genel.tampon.pb === "TL" ? "TRY" : AY.beacon_genel.tampon.pb, KU)) : 0;
     var D = { M: M, S: R[2], G: R[4], AY: AY, KU: KU, OC: R[5], V: R[7], P: R[8] || [], PA: prsAyar(AY), kasa0: K.T.kul, tampon: tampon };
-    var S = scBirles(scVarsayilan(R[7], AY), (scK && scK.deger) || {}); window._SC = { D: D, S: S };
+    var S = scBirles(scVarsayilan(R[7], AY), (scK && scK.deger) || {}); scPlanGecir(S, R[7]); window._SC = { D: D, S: S };
     var Rb = scHesap(D, S, { uretim: 0, varlik: true, erken: false }), Rk = scHesap(D, S, { uretim: S.kotu, varlik: false, erken: false }), Ri = scHesap(D, S, { uretim: S.iyi, varlik: true, erken: false }),
       Re = S.erken.banka ? scHesap(D, S, { uretim: 0, varlik: true, erken: true }) : null;
     var Rg = { baz: Rb, kotu: Rk, iyi: Ri }[SC.sen] || Rb, Y = scYillar(Rg), BIN = function (v) { return v ? sayi(v / 1000, Math.abs(v) < 10000 ? 1 : 0) : "–"; };
@@ -4742,16 +4726,15 @@ function fSenaryo() {
       '<tr class="bas git"><td class="ilk">▲ Gidecek</td><td colspan="' + kolon.length + '"></td></tr>' + GD.map(function (g) { return "<tr>" + ilk(esc(g), "alt") + kolon.map(function (k) { return c(k.git[g] || 0); }).join("") + "</tr>"; }).join("") +
       '<tr class="top git">' + ilk("Gidecek toplam") + kolon.map(function (k) { return c(-k.gitT, "k"); }).join("") + "</tr>" +
       '<tr class="son">' + ilk("Dönem sonu (girişsiz)") + kolon.map(function (k) { return '<td><span class="pl ' + (k.son0 < tampon ? "kirmizi" : "yesil") + '">' + BIN(k.son0) + "</span></td>"; }).join("") + "</tr>" +
-      '<tr class="ort">' + ilk("Açığı kapatan <small>cari · varlık · sermaye · hisse</small>") + kolon.map(function (k) { return k.gir ? '<td class="k" style="color:var(--warn)">' + BIN(k.gir) + "<small>" + [["cari", "C"], ["varlik", "V"], ["sermaye", "S"], ["hisse", "H"]].filter(function (z) { return (k.ky || {})[z[0]]; }).map(function (z) { return z[1] + " " + BIN(k.ky[z[0]]); }).join(" · ") + "</small></td>" : '<td class="bs">–</td>'; }).join("") + "</tr>" +
+      
       '<tr class="ana">' + ilk("Dönem sonu kasası") + kolon.map(function (k) { return c(k.son, "k"); }).join("") + "</tr>" +
       (SC.gor === "yil" ? "<tr>" + ilk("Santral krediyi çeviriyor mu? <small>kira ÷ (kredi + santral gideri)</small>", "alt") + kolon.map(function (k) { return k.dscr == null ? '<td class="bs">kredi yok</td>' : '<td style="font-weight:700;color:' + (k.dscr >= 1.2 ? "#16a34a" : k.dscr >= 1 ? "#d97706" : "var(--bad)") + '">' + sayi(k.dscr, 2) + "×</td>"; }).join("") + "</tr>" : "") +
       "</tbody></table></div>";
     var sen3 = [["kotu", "Kötü", "üretim %" + sayi(S.kotu * 100) + ", varlık satışı yok", Rk], ["baz", "Baz", "ayarlardaki varsayımlar", Rb], ["iyi", "İyi", "üretim +%" + sayi(S.iyi * 100) + ", varlık satışları dahil", Ri]];
     var senKart = '<div class="card"><h3>Üç senaryo yan yana</h3><div class="ntk"><table class="nt2" style="min-width:560px"><thead><tr><th class="ilk"></th>' + sen3.map(function (x) { return "<th>" + x[1] + "<small>" + x[2] + "</small></th>"; }).join("") + "</tr></thead><tbody>" +
-      "<tr>" + ilk("Toplam ortak girişi") + sen3.map(function (x) { return '<td class="k">' + sayi(x[3].top) + " $<small>B " + sayi(x[3].B) + " · Bt " + sayi(x[3].T) + "</small></td>"; }).join("") + "</tr>" +
-      "<tr>" + ilk("En düşük kasa (girişsiz)") + sen3.map(function (x) { return '<td class="' + (x[3].enDg.v < 0 ? "ng" : "") + '">' + sayi(x[3].enDg.v) + " $<small>" + ayAd(x[3].enDg.a) + "</small></td>"; }).join("") + "</tr>" +
-      "<tr>" + ilk("5 yıl sonu kasa (girişsiz)") + sen3.map(function (x) { return '<td class="' + (x[3].son < 0 ? "ng" : "") + '">' + sayi(x[3].son) + " $</td>"; }).join("") + "</tr>" +
-      "<tr>" + ilk("5 yıl sonu kasa (girişlerle)") + sen3.map(function (x) { return "<td>" + sayi(x[3].son + x[3].top) + " $</td>"; }).join("") + "</tr>" +
+      "<tr>" + ilk("Plana rağmen eksik") + sen3.map(function (x) { return '<td class="k">' + sayi(x[3].top) + " $<small>B " + sayi(x[3].B) + " · Bt " + sayi(x[3].T) + "</small></td>"; }).join("") + "</tr>" +
+      "<tr>" + ilk("En kötü ay (planla)") + sen3.map(function (x) { return '<td class="' + (x[3].enDg.v < 0 ? "ng" : "") + '">' + sayi(x[3].enDg.v) + " $<small>" + ayAd(x[3].enDg.a) + "</small></td>"; }).join("") + "</tr>" +
+      "<tr>" + ilk("5 yıl sonu kasa (planla)") + sen3.map(function (x) { return '<td class="' + (x[3].son < 0 ? "ng" : "") + '">' + sayi(x[3].son) + " $</td>"; }).join("") + "</tr>" +
       "</tbody></table></div><div class=\"not\"><small>Tablo ve grafik seçili senaryoyu gösterir. Erken kapama bu karşılaştırmaya dahil değil.</small></div></div>";
     // erken kapama
     var bankalar = {}; M.forEach(function (m) { if (m.durum !== "Gerçekleşti" && grupOf(m) === "Kredi ödemeleri" && m.karsiTaraf) bankalar[m.karsiTaraf] = true; });
@@ -4763,7 +4746,7 @@ function fSenaryo() {
     var C = S.cikis, cs = Rb.sat.filter(function (s) { return s.a === C.tarih; })[0], kalanKr = 0;
     M.forEach(function (m) { if (m.durum === "Gerçekleşti" || grupOf(m) !== "Kredi ödemeleri" || m.tarih.slice(0, 7) <= C.tarih) return; var an = scAnapara(m), u = usdKarsilik(+m.tutar || 0, m.pb || "TRY", KU);
       if (/faiz/i.test(m.kategori || "")) return; kalanKr += an != null ? an * u / (+m.tutar || 1) : u; });
-    var arsaU = C.arsaDahil ? usdKarsilik(+C.arsa.tutar || 0, C.arsa.pb || "TRY", KU) : 0, kasaC = cs ? cs.son + cs.gir : 0, girC = Rb.sat.filter(function (s2) { return s2.a <= C.tarih; }).reduce(function (t, s2) { return t + s2.gir; }, 0), hsC = (Rb.K.hisse || []).filter(function (z) { return z.a <= C.tarih; }).map(function (z) { return z.h; }), dB = hsC.reduce(function (t, h) { var v = (+h.oran || 0) * (+C.gesUsd || 0); return t + (h.satan === "Burhan" ? -0.4 * v : h.satan === "Batur" ? 0.6 * v : 0); }, 0), hsO = hsC.reduce(function (t, h) { return t + (+h.oran || 0); }, 0), orhC = (+C.gesUsd || 0) * ((+C.orhanPay || 0) + hsO), netC = (+C.gesUsd || 0) + arsaU + kasaC - kalanKr - orhC;
+    var arsaU = C.arsaDahil ? usdKarsilik(+C.arsa.tutar || 0, C.arsa.pb || "TRY", KU) : 0, kasaC = cs ? cs.son + cs.gir : 0, girC = Rb.sat.filter(function (s2) { return s2.a <= C.tarih; }).reduce(function (t, s2) { return t + s2.gir; }, 0), hsC = (Rb.hsv || []).filter(function (h) { return h.ay <= C.tarih; }), dB = hsC.reduce(function (t, h) { var v = (+h.oran || 0) * (+C.gesUsd || 0); return t + (h.satan === "Burhan" ? -0.4 * v : h.satan === "Batur" ? 0.6 * v : 0); }, 0), hsO = hsC.reduce(function (t, h) { return t + (+h.oran || 0); }, 0), orhC = (+C.gesUsd || 0) * ((+C.orhanPay || 0) + hsO), netC = (+C.gesUsd || 0) + arsaU + kasaC - kalanKr - orhC;
     var cikKart = '<div class="card"><h3>Çıkış senaryosu · ' + ayAd(C.tarih) + "</h3>" + '<div class="ntk"><table class="nt2" style="min-width:420px"><tbody>' +
       [["Santral değeri", C.gesUsd], ["Uzunburun arsası" + (C.arsaDahil ? "" : " (dahil değil)"), arsaU], ["O ayın sonundaki kasa (baz, ortak girişleriyle)", kasaC], ["Kalan kredi anaparası", -kalanKr], ["Orhan Bey ve satılan paylar (santral değerinin %" + sayi((C.orhanPay + hsO) * 100, 1) + "'i)", -orhC]].map(function (r) { return "<tr>" + ilk(r[0]) + '<td class="' + (r[1] < 0 ? "ng" : "") + '">' + sayi(r[1]) + " $</td></tr>"; }).join("") +
       '<tr class="ana">' + ilk("Ortaklara kalan") + '<td class="k">' + sayi(netC) + " $</td></tr><tr>" + ilk("Burhan %60" + (dB ? " <small>hisse satışı denkleştirmesiyle</small>" : "")) + "<td>" + sayi(netC * 0.6 + dB) + " $</td></tr><tr>" + ilk("Batur %40" + (dB ? " <small>hisse satışı denkleştirmesiyle</small>" : "")) + "<td>" + sayi(netC * 0.4 - dB) + " $</td></tr>" + (girC ? "<tr>" + ilk("Bilgi: o tarihe kadar ortakların koyduğu") + "<td>" + sayi(girC) + " $</td></tr>" : "") + "</tbody></table></div>" +
@@ -4778,16 +4761,14 @@ function fSenaryo() {
       '<div class="f2"><label>Kötü senaryo üretim farkı %<input id="scKt" inputmode="decimal" value="' + sayi(S.kotu * 100, 1) + '"></label><label>İyi senaryo üretim farkı %<input id="scIy" inputmode="decimal" value="' + sayi(S.iyi * 100, 1) + '"></label></div>' +
       '<label class="nVd"><input type="checkbox" id="scKd"' + (S.kdvNet ? " checked" : "") + "> Kiradaki KDV'yi devlete ödenecek say (ertesi ay 26'sı)</label>" +
       '<label class="nVd"><input type="checkbox" id="scPc"' + (S.prsCikis !== false ? " checked" : "") + "> Personel çıkış maliyetini ekle (Personel kartlarındaki aktif herkes, azaltma ayından bir gün önce, ihbar ödenerek)</label>" +
-      "<h4 style=\"margin:10px 0 4px\">Satılabilecek varlıklar <small style=\"font-weight:500;color:var(--muted)\">açık olunca listedeki sırayla satılır</small></h4>" + (vSat.length ? vSat.map(function (v) { var o = S.varlik[v.id]; return '<div class="f2 scV" data-vid="' + v.id + '" style="align-items:end"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" class="scVd"' + (o.dahil ? " checked" : "") + "> " + esc(v.ad) + '</label><label>Tutar (' + esc(PB_AD[o.pb] || o.pb) + ')<input class="scVu" inputmode="decimal" value="' + (o.tutar || 0) + '"></label></div>'; }).join("") : '<div class="bos">Satılabilir varlık yok.</div>') +
       '<h4 style="margin:10px 0 4px">Çıkış senaryosu</h4><div class="f2"><label>Satış ayı<input type="month" id="scCt" value="' + esc(C.tarih) + '"></label><label>Santral değeri ($)<input id="scCg" inputmode="decimal" value="' + C.gesUsd + '"></label></div>' +
       '<div class="f2"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="scCa"' + (C.arsaDahil ? " checked" : "") + "> Uzunburun arsası satışa dahil</label><label>Orhan Bey payı % (santral değeri)<input id=\"scCo\" inputmode=\"decimal\" value=\"" + sayi(C.orhanPay * 100, 1) + '"></label></div>' +
       '<button class="btn pri" id="scK">Kaydet ve yeniden hesapla</button></div></details>';
     var html = '<div class="izgara kpi4">' +
-      (Rg.acik ? kpi("el", "#dc2626", "Karşılanmayan açık", sayi(-Rg.acik.v) + " $", ayAd(Rg.acik.a) + " · kapalı kaynaklar yüzünden", true)
-        : kpi("el", Rg.top ? "#d97706" : "#16a34a", scElleVar(S) ? "Ek ortak girişi (elle girişlerden sonra)" : "Toplam ortak girişi (5 yıl)", sayi(Rg.top) + " $", Rg.top ? "Burhan " + sayi(Rg.B) + " · Batur " + sayi(Rg.T) + " $" : "gerekmiyor")) +
-      kpi("asagi", Rg.enDg.v < 0 ? "#dc2626" : "#0d9488", scElleVar(S) ? "En düşük kasa (elle girişlerle)" : "En düşük kasa (girişsiz)", sayi(Rg.enDg.v) + " $", ayAd(Rg.enDg.a), Rg.enDg.v < 0) +
-      kpi("kasa", "#2563eb", scElleVar(S) ? "5 yıl sonu kasa (elle girişlerle)" : "5 yıl sonu kasa (girişsiz)", sayi(Rg.son) + " $", ayAd(Rg.aylar[Rg.aylar.length - 1]) + " sonu") +
-      kpi("saat", "#7c3aed", "Krediler bitiyor", krSon ? ayAd(krSon[0]) : "—", krSon ? krSon[1] : "") + "</div>" + scKaynakKart(D, S, Rg, tampon) + scHisseKart(D, S, Rg, tampon) + scOrtakOzet(D, S, Rg) + scElleKart(D, S, Rg, tampon) +
+      kpi("asagi", Rg.enD.v < 0 ? "#dc2626" : "#0d9488", "En kötü ay (planla)", sayi(Rg.enD.v) + " $", ayAd(Rg.enD.a), Rg.enD.v < 0) +
+      kpi("el", Rg.top ? "#d97706" : "#16a34a", "Plana rağmen eksik", sayi(Rg.top) + " $", Rg.top ? "kasayı eksiye düşürmemek için" : "plan yetiyor") +
+      kpi("kasa", "#2563eb", "5 yıl sonu kasa (planla)", sayi(Rg.son) + " $", ayAd(Rg.aylar[Rg.aylar.length - 1]) + " sonu") +
+      kpi("saat", "#7c3aed", "Krediler bitiyor", krSon ? ayAd(krSon[0]) : "—", krSon ? krSon[1] : "") + "</div>" + scPlanKart(D, S, Rg) +
       '<div class="card"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">5 yıllık nakit akışı <span class="chips" style="padding:0;margin-left:auto">' + [["kotu", "Kötü"], ["baz", "Baz"], ["iyi", "İyi"]].map(function (x) { return '<button data-ss="' + x[0] + '" class="' + (SC.sen === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + "</span>" +
       '<span class="chips" style="padding:0">' + [["yil", "Yıllık"], ["ay", "Aylık"]].map(function (x) { return '<button data-sg="' + x[0] + '" class="' + (SC.gor === x[0] ? "on" : "") + '">' + x[1] + "</button>"; }).join("") + '</span><button class="btn sm" id="scPdf">PDF özet</button></h3>' +
       serit + '<div style="padding:10px 14px 4px">' + grafik + "</div>" + tablo +
@@ -4808,7 +4789,7 @@ function fSenaryo() {
     $("scEK").onclick = function () { var S2 = JSON.parse(JSON.stringify(S)); S2.erken = { banka: $("scEB").value, tarih: $("scET").value || S.erken.tarih }; kaydet(S2); };
     $("scAy").ontoggle = function () { SC.ayarAcik = this.open; };
     $("scPdf").onclick = function () { scPdf(D, S, Rg, Y, sen3, tampon, KU, netC); };
-    scElleBagla(D, S, Rg, tampon, kaydet); scKaynakBagla(D, S, Rg, kaydet);
+    scPlanBagla(D, S, Rg, kaydet);
   }).catch(hata);
 }
 /* ---------- v103 · Elle sermaye girişi senaryosu (5 yıllık senaryonun içinde) ---------- */
@@ -4941,6 +4922,66 @@ function scKaynakBagla(D, S, Rg, kaydet) {
   ".scKr .scGt small{display:block}.scKo{color:#0f172a!important;margin-top:3px;font-size:12px}.scKa{display:flex;flex-direction:column;gap:2px}.scKa button{width:32px;height:26px;border:1px solid #e3e8ef;background:#fff;border-radius:8px;font-size:11px;cursor:pointer}.scKa button:disabled{opacity:.3}" +
   ".scHF{display:grid;grid-template-columns:1fr 1fr auto;gap:6px 8px;margin:8px 0;align-items:end}.scHF label{font-size:12px}.scHF .scHk{grid-column:span 3;flex-direction:row;display:flex;align-items:center;gap:6px;font-size:13px}" +
   ".scHF .scHk input{width:20px;height:20px;min-height:0;flex:none;margin:0}.scHF .scHk{justify-content:flex-start}" + "@media(max-width:640px){.scHF{grid-template-columns:1fr 1fr}.scHF #scHe{grid-column:1/-1}}";
+  document.head.appendChild(st); })();
+/* ---------- v107 · Plan defteri: adımları kullanıcı yazar, uygulama ay ay kasayı gösterir ---------- */
+var SC_TUR = { hisse: "Hisse satışı", sermaye: "Sermaye girişi", borc: "Ortak borç ödemesi", cevir: "Alacağı sermayeye çevir", varlik: "Varlık satışı" };
+function scPlanGecir(S, V) { if (S.plan) return; var L = [], id = function () { return "p" + Math.random().toString(36).slice(2, 9); };
+  (S.hisse || []).forEach(function (h) { L.push({ id: id(), tur: "hisse", ay: h.ay, satan: h.satan || "Burhan", alan: h.alan || "Orhan Yılmaz", oran: +h.oran || 0, tutar: +h.fiyat || 0, acik: h.acik !== false }); });
+  (S.girisler || []).forEach(function (g) { L.push({ id: id(), tur: "sermaye", ay: g.ay, kim: /^Burhan/.test(g.kim) ? "Burhan" : /^Batur/.test(g.kim) ? "Batur" : "60/40", tutar: +g.tutar || 0, pb: g.pb || "USD", acik: !!g.acik }); });
+  Object.keys(S.varlik || {}).forEach(function (vid) { var v = S.varlik[vid]; if (v && v.dahil && v.tarih) L.push({ id: id(), tur: "varlik", ay: v.tarih, varlikId: vid, tutar: +v.tutar || 0, pb: v.pb || "TRY", acik: true }); });
+  S.plan = L; }
+function scAdimBaslik(q, D) { var vv = q.tur === "varlik" ? (D.V || []).filter(function (x) { return x.id === q.varlikId; })[0] : null;
+  return q.tur === "hisse" ? "Hisse satışı · " + esc(q.satan || "Burhan") + " → " + esc(q.alan || "Orhan Yılmaz") + " %" + sayi((+q.oran || 0) * 100, 1)
+    : q.tur === "varlik" ? "Varlık satışı · " + esc(vv ? vv.ad : "Varlık") : SC_TUR[q.tur] + " · " + esc(q.kim || ""); }
+function scPlanKart(D, S, Rg) {
+  var L = (S.plan || []).map(function (q, i) { return { q: q, i: i }; }).sort(function (x, y) { return (x.q.ay || "") < (y.q.ay || "") ? -1 : (x.q.ay || "") > (y.q.ay || "") ? 1 : x.i - y.i; });
+  var pbA = { USD: "$", TRY: "₺", EUR: "€" }, ay0 = Rg.aylar[0], vSat = (D.V || []).filter(function (v) { return v.durum !== "Satıldı"; });
+  var oz = function (p) { var v = Rg.borcSon[p] || 0, s0 = Rg.borc0[p] || 0, sr = Rg.ser[p] || 0, d = (Rg.borcD || {})[p] || {};
+    return '<div><small>' + p + '</small><b style="color:' + (v > 0.5 ? "var(--bad)" : v < -0.5 ? "#16a34a" : "inherit") + '">' + (v > 0.5 ? "Şirkete " + sayi(v) + " $ borçlu" : v < -0.5 ? "Şirket " + sayi(-v) + " $ borçlu" : "Borç yok") + "</b><i>Başta " + (s0 ? sayi(s0) + " $ borçlu" + (d.drk ? " (DRK " + sayi(d.drk) + ")" : "") : "borçsuz") + (sr ? " · sermaye " + sayi(sr) + " $" : "") + "</i></div>"; };
+  var sat = function (z) { var q = z.q, t = q.tur === "hisse" || q.tur === "cevir" ? sayi(+q.tutar || 0) + " $" : sayi(+q.tutar || 0) + " " + (pbA[q.pb || (q.tur === "varlik" ? "TRY" : "USD")] || "");
+    return '<div class="scGs' + (q.acik ? "" : " kapali") + '" data-pi="' + z.i + '"><label class="scGa"><input type="checkbox" class="scPc"' + (q.acik ? " checked" : "") + ' aria-label="Hesaba kat"></label><div class="scGt"><b>' + esc(ayAd(q.ay)) + " · " + scAdimBaslik(q, D) + "</b>" +
+      (q.acik && Rg.adim[q.id] ? "<small>Sonra: " + esc(Rg.adim[q.id]) + "</small>" : q.tur === "hisse" && q.acik ? "<small>Kira kaybı " + ayAd(S.orhanBas > q.ay ? S.orhanBas : q.ay) + "'dan itibaren</small>" : "") + '</div><div class="scGu">' + t + '</div><button class="scGx scPx" aria-label="Sil">✕</button></div>'; };
+  var ayT = '<div class="ntk" style="max-height:420px;overflow:auto"><table class="nt2 scAyT" style="min-width:0"><thead><tr><th class="ilk">Ay</th><th>Giren</th><th>Çıkan</th><th>Plan</th><th>Ay sonu kasa</th></tr></thead><tbody>' +
+    Rg.sat.map(function (s) { return '<tr class="' + (s.son < 0 ? "ng" : "") + '"><td class="ilk">' + ayAd(s.a) + "</td><td>" + sayi((s.gel - s.plan) / 1000) + "k</td><td>" + sayi(s.git / 1000) + "k</td><td>" + (s.plan ? '<b style="color:#2563eb">+' + sayi(s.plan / 1000) + "k</b>" : "–") + '</td><td><b>' + sayi(s.son / 1000) + "k</b>" + (s.son < 0 ? "<small>" + sayi(-s.son) + " $ eksik</small>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  return '<div class="card" id="scPl"><h3>Plan defteri <small style="color:var(--muted);font-weight:500">adımları sen yaz, kasa aşağıda ay ay</small></h3><div style="padding:0 14px 12px">' +
+    '<div class="scOz">' + oz("Burhan") + oz("Batur") + "</div>" +
+    '<div class="scGL">' + (L.length ? L.map(sat).join("") : '<div class="bos" style="border:0;padding:8px 0">Henüz adım yok. Aşağıdan ekleyin.</div>') + "</div>" +
+    '<div class="scPF"><label>Adım<select id="scPt">' + sec([["hisse", "Hisse satışı"], ["sermaye", "Sermaye girişi"], ["borc", "Ortak borç ödemesi"], ["cevir", "Alacağı sermayeye çevir"], ["varlik", "Varlık satışı"]], "hisse") + '</select></label>' +
+    '<label>Ay<input id="scPy" type="month" value="' + esc(ay0) + '" min="' + ay0 + '" max="' + Rg.aylar[Rg.aylar.length - 1] + '"></label>' +
+    '<label data-pf="kim">Kim<select id="scPk">' + sec(["Burhan", "Batur", "60/40"], "Burhan") + '</select></label>' +
+    '<label data-pf="oran">Santral payı %<input id="scPo" inputmode="decimal" placeholder="5"></label>' +
+    '<label data-pf="varlik">Varlık<select id="scPv">' + sec(vSat.map(function (v) { return [v.id, v.ad]; }), "") + '</select></label>' +
+    '<label>Tutar<input id="scPu" inputmode="decimal" placeholder="0"></label><label data-pf="pb">Para<select id="scPp">' + sec([["USD", "$"], ["TRY", "₺"], ["EUR", "€"]], "USD") + '</select></label>' +
+    '<button class="btn pri" id="scPe">Ekle</button></div>' +
+    '<div class="not"><small>Şirkete giren para önce o ortağın borcunu kapatır; fazlası şirketin ortağa borcu olur. "Alacağı sermayeye çevir" kasaya para sokmaz, bu borcu sermayeye çevirir. Hisse satışında satılan pay kadar santral kirası Orhan Bey payı başlangıcından itibaren şirketten çıkar.</small></div>' +
+    "<h4 style=\"margin:12px 0 6px\">Ay ay kasa</h4>" + ayT + "</div></div>";
+}
+function scPlanBagla(D, S, Rg, kaydet) {
+  if (!$("scPl")) return;
+  var kopya = function () { var S2 = JSON.parse(JSON.stringify(S)); S2.plan = (S2.plan || []).map(function (q) { delete q._usd; return q; }); return S2; }, odak = function () { SC.odak = "scPl"; };
+  var alanlar = function () { var t = $("scPt").value; Array.prototype.forEach.call(document.querySelectorAll("[data-pf]"), function (l) { var f = l.dataset.pf;
+      l.style.display = (f === "kim" && (t === "sermaye" || t === "borc" || t === "cevir")) || (f === "oran" && t === "hisse") || (f === "varlik" && t === "varlik") || (f === "pb" && (t === "sermaye" || t === "borc" || t === "varlik")) ? "" : "none"; });
+    if (t === "varlik") { $("scPp").value = "TRY"; var vv = (D.V || []).filter(function (x) { return x.id === $("scPv").value; })[0]; if (vv && !$("scPu").value) $("scPu").value = sayi(+vv.deger || 0); }
+    if (t === "cevir") { var a = -(Rg.borcSon[$("scPk").value] || 0); $("scPu").value = a > 0 ? sayi(Math.round(a)) : ""; }
+    if (t === "borc") { var b2 = Rg.borcSon[$("scPk").value] || 0; $("scPu").value = b2 > 0 ? sayi(Math.round(b2)) : ""; } };
+  $("scPt").onchange = alanlar; $("scPk").onchange = alanlar; $("scPv").onchange = function () { $("scPu").value = ""; alanlar(); }; alanlar();
+  $("scPe").onclick = function () { var t = $("scPt").value, u = num($("scPu").value), ay = $("scPy").value;
+    if (!ay) { toast("Ay seçin"); return; } if (!(u > 0)) { toast("Tutar girin"); return; }
+    var q = { id: "p" + Date.now().toString(36), tur: t, ay: ay, tutar: u, acik: true };
+    if (t === "hisse") { var o2 = num($("scPo").value); if (!(o2 > 0 && o2 < 100)) { toast("Santral payını % olarak girin"); return; } q.oran = o2 / 100; q.satan = "Burhan"; q.alan = "Orhan Yılmaz"; }
+    if (t === "sermaye" || t === "borc" || t === "cevir") q.kim = $("scPk").value;
+    if (t === "sermaye" || t === "borc" || t === "varlik") q.pb = $("scPp").value;
+    if (t === "varlik") { q.varlikId = $("scPv").value; if (!q.varlikId) { toast("Varlık seçin"); return; } }
+    var S2 = kopya(); S2.plan.push(q); odak(); kaydet(S2); };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pi]"), function (r) { var i = +r.dataset.pi;
+    r.querySelector(".scPc").onchange = function () { var S2 = kopya(); S2.plan[i].acik = this.checked; odak(); kaydet(S2); };
+    r.querySelector(".scPx").onclick = function () { if (!confirm("Bu adım silinsin mi?")) return; var S2 = kopya(); S2.plan.splice(i, 1); odak(); kaydet(S2); }; });
+  if (SC.odak) { var id = SC.odak; SC.odak = null; setTimeout(function () { var k = $(id); if (k) k.scrollIntoView({ block: "start" }); }, 30); }
+}
+(function () { var st = document.createElement("style"); st.textContent =
+  ".scPF{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 8px;margin:10px 0;align-items:end}.scPF label{font-size:12px}.scPF #scPe{grid-column:span 4}" +
+  "@media(max-width:640px){.scPF{grid-template-columns:1fr 1fr}.scPF #scPe{grid-column:1/-1}}" +
+  ".scAyT td,.scAyT th{white-space:nowrap}.scAyT tr.ng td{background:#fef2f2;color:#991b1b}.scAyT small{display:block;font-size:11px}";
   document.head.appendChild(st); })();
 function scPdf(D, S, Rg, Y, sen3, tampon, KU, netC) {
   var d = document.createElement("div"), K = function (v) { return sayi(v / 1000, Math.abs(v) < 10000 ? 1 : 0); };
@@ -6625,7 +6666,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 106;
+var DS_SURUM = 107;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
