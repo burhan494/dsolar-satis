@@ -4668,7 +4668,8 @@ function scHesap(D, S, o) {
       if (q.tur === "hisse" || q.tur === "borc") gir(p, u, false);
       else if (q.tur === "sermaye") gir(p, u, true);
       else if (q.tur === "cevir") { var t = Math.min(u, Math.max(-borc[p], 0)); borc[p] += t; ser[p] += t; } });
-    adim[q.id] = hedef.map(function (h) { return durum(h[0]) + (ser[h[0]] ? " · sermayesi " + sayi(ser[h[0]]) + " $" : ""); }).join(" · "); });
+    var hh = Math.max(ser.Burhan / 0.6, ser.Batur / 0.4), eks = P2.map(function (p) { var e = hh * PAY[p] - ser[p]; return e > 0.5 ? p + " 60/40 için " + sayi(e) + " $ sermaye koymalı" : ""; }).filter(Boolean);
+    adim[q.id] = hedef.map(function (h) { return durum(h[0]) + (ser[h[0]] ? " · sermayesi " + sayi(ser[h[0]]) + " $" : ""); }).concat(q.tur === "sermaye" || q.tur === "cevir" ? eks : []).join(" · "); });
   var kasa = D.kasa0, sat = [], enD = null;
   N.aylar.forEach(function (a) { var x = A[a], gel = 0, git = 0, pg = 0; Object.keys(x.gel).forEach(function (g) { gel += x.gel[g]; }); Object.keys(x.git).forEach(function (g) { git += x.git[g]; });
     x.kal.sort(function (p, q) { return p.t < q.t ? -1 : 1; }); x.kal.forEach(function (k) { if (k.plan) pg += k.usd; });
@@ -4676,7 +4677,7 @@ function scHesap(D, S, o) {
     sat.push({ a: a, bas: bas, gel: gel, git: git, son: son, gir: 0, bol: null, kay: [], x: x, kasaG: son, plan: pg }); });
   var eksik = Math.max(0, Math.ceil((D.tampon - enD.v) / 1000) * 1000), hKira = 0; sat.forEach(function (s) { hKira += s.x.git["Satılan hisse payı"] || 0; });
   return { sat: sat, A: A, aylar: N.aylar, top: eksik, B: Math.round(eksik * 0.6), T: Math.round(eksik * 0.4), enD: enD, enDg: enD, son: kasa, erkenT: erkenT, erkenOdeme: erkenOdeme, erkenTasarruf: erkenTasarruf,
-    hsv: HSV, borc0: borc0, borcD: borcD, borcSon: borc, ser: ser, adim: adim, hKira: hKira, girTop: 0, acik: null, kdv: { kayit: KD, mahsup: kdvMah, kalan: kdvBak, bitis: kdvBit }, K: { cari: {}, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} } };
+    hsv: HSV, borc0: borc0, borcD: borcD, borcSon: borc, ser: ser, denk: (function () { var h = Math.max(ser.Burhan / 0.6, ser.Batur / 0.4); return { Burhan: Math.max(0, h * 0.6 - ser.Burhan), Batur: Math.max(0, h * 0.4 - ser.Batur) }; })(), adim: adim, hKira: hKira, girTop: 0, acik: null, kdv: { kayit: KD, mahsup: kdvMah, kalan: kdvBak, bitis: kdvBit }, K: { cari: {}, varlik: [], sermaye: 0, hisse: [], elle: {}, hkay: {}, hkoy: {} } };
 }
 function scYillar(R) { var Y = {}, L = [];
   R.sat.forEach(function (s) { var y = s.a.slice(0, 4); if (!Y[y]) { Y[y] = { y: y, bas: s.bas, gel: {}, git: {}, gelT: 0, gitT: 0, gir: 0, B: 0, T: 0, matrah: 0, kredi: 0, santral: 0, ilk: s.a }; L.push(Y[y]); }
@@ -4941,7 +4942,7 @@ function scPlanKart(D, S, Rg) {
   var L = (S.plan || []).map(function (q, i) { return { q: q, i: i }; }).sort(function (x, y) { return (x.q.ay || "") < (y.q.ay || "") ? -1 : (x.q.ay || "") > (y.q.ay || "") ? 1 : x.i - y.i; });
   var pbA = { USD: "$", TRY: "₺", EUR: "€" }, ay0 = Rg.aylar[0], vSat = (D.V || []).filter(function (v) { return v.durum !== "Satıldı"; });
   var oz = function (p) { var v = Rg.borcSon[p] || 0, s0 = Rg.borc0[p] || 0, sr = Rg.ser[p] || 0, d = (Rg.borcD || {})[p] || {};
-    return '<div><small>' + p + '</small><b style="color:' + (v > 0.5 ? "var(--bad)" : v < -0.5 ? "#16a34a" : "inherit") + '">' + (v > 0.5 ? "Şirkete " + sayi(v) + " $ borçlu" : v < -0.5 ? "Şirket " + sayi(-v) + " $ borçlu" : "Borç yok") + "</b><i>Başta " + (s0 ? sayi(s0) + " $ borçlu" + (d.drk ? " (DRK " + sayi(d.drk) + ")" : "") : "borçsuz") + (sr ? " · sermaye " + sayi(sr) + " $" : "") + "</i></div>"; };
+    return '<div><small>' + p + '</small><b style="color:' + (v > 0.5 ? "var(--bad)" : v < -0.5 ? "#16a34a" : "inherit") + '">' + (v > 0.5 ? "Şirkete " + sayi(v) + " $ borçlu" : v < -0.5 ? "Şirket " + sayi(-v) + " $ borçlu" : "Borç yok") + "</b><i>Başta " + (s0 ? sayi(s0) + " $ borçlu" + (d.drk ? " (DRK " + sayi(d.drk) + ")" : "") : "borçsuz") + (sr ? " · sermaye " + sayi(sr) + " $" : "") + "</i>" + ((Rg.denk || {})[p] > 0.5 ? '<i style="display:block;color:#b45309;font-weight:600">60/40 için ' + sayi(Rg.denk[p]) + " $ sermaye koyması gerekiyor</i>" : "") + "</div>"; };
   var sat = function (z) { var q = z.q, t = q.tur === "hisse" || q.tur === "cevir" ? sayi(+q.tutar || 0) + " $" : sayi(+q.tutar || 0) + " " + (pbA[q.pb || (q.tur === "varlik" ? "TRY" : "USD")] || "");
     return '<div class="scGs' + (q.acik ? "" : " kapali") + '" data-pi="' + z.i + '"><label class="scGa"><input type="checkbox" class="scPc"' + (q.acik ? " checked" : "") + ' aria-label="Hesaba kat"></label><div class="scGt"><b>' + esc(ayAd(q.ay)) + " · " + scAdimBaslik(q, D) + "</b>" +
       (q.acik && Rg.adim[q.id] ? "<small>Sonra: " + esc(Rg.adim[q.id]) + "</small>" : q.tur === "hisse" && q.acik ? "<small>Kira kaybı " + ayAd(S.orhanBas > q.ay ? S.orhanBas : q.ay) + "'dan itibaren</small>" : "") + '</div><div class="scGu">' + t + '</div><button class="scGx scPx" aria-label="Sil">✕</button></div>'; };
@@ -6670,7 +6671,7 @@ window.addEventListener("hashchange", function () { if (!/^#param/.test(location
 
 /* v59: telefonda/ana ekranda eski sürüm takılı kalmasın. Sunucudaki sürüm bu sayfadakinden yeniyse sayfa bir kez yenilenir.
    DS_SURUM her pakette paket numarasıyla aynı olmalı. */
-var DS_SURUM = 108;
+var DS_SURUM = 109;
 function surumDenetle() {
   fetch("/surum.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
     if (!(+j.surum > DS_SURUM) || j.durum !== "basarili") return; var a = "dsYen" + j.surum;
