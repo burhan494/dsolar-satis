@@ -1,7 +1,7 @@
 {
-  "surum": 108,
-  "paket": "surumler/dsolar-108.zip",
-  "sha256": "c099bced524df075dcb804c7add49401c7bd64b42be14afa38f918b6f3831fb4",
-  "imza": "kiXSW1ssAQBiJU9TYTG1TiAbfnHJCMAvGDyNJB76JyDAYYhV6fRhVn6G/hJtEhZBO1DnU+Dh2tqNjMED8W73AFKpJZDMbwaDOk8QCk3qp2QFki0jdXiLmSYnHPqPmAWvgS7s6JeVlOpEMqvvuEiEjwkMDVa/SyL7mK6FgtVK6jwFrL6+cQVFgU+wXJ9P7Kuo+e9pCX2/8hOyVVSP97hyy8MuKpSfgWh4d/rclrO4bfiXfaS70Xqc3uZTtDgt1vMrkycO1gbd1WaONRZ1HgKBt2YM6Nts2PXa4PyU2n6p03ouIAPykZdvd3YX+1enWtsNOalkGwlaRCUxtPtXaOjJRV9A44yQve8CzPLJR9MxijlS3/eMRD+bLR2bXQiC8WTF9AgPj19XnOYbfzuMQ66vQq4PBs4XOWJGJUMqY4p+Ifb1/6bnIyU2a6B7RgxZPppejhijofBFMTzAsE0f7Wbxv+uIJUclKqJ2rBo55EEfWix5tbzpabKqw4pmfjk5Ciob",
-  "not": "Finans: devreden KDV alacağı; kira KDV'si alacaktan mahsup"
+  "surum": 109,
+  "paket": "surumler/dsolar-109.zip",
+  "sha256": "f868608995f1001849aec6a71f05c6864440b4ae30df0fdbd6e32c33ecaddbd6",
+  "imza": "mKaBqZIZXaxk2WmPtY/WIWYFt9ca5a80aJtL5Os/ZKzMbGWPLSniYnDBll9BTrdMpZuMQ/AuDNLLtG92lQTDkXUH8na+WO7l0oYVwivfAfT6Pkjl1i34XzhKiMadtv5tWpWTR8uQCFm2CXI3QxNEi64C/LDriwZiuEPiidPRntmAy1GO1f6ibbPOlBdHdW4jZvjfWvKs4t90iNR4zd+K27BwKFR+qbItVrzrFOs1WIPYN8Y/Mip3TznybtaQEXm4WooAa9b6bNMmeWEsha97mEbaJx1/yhWrGcXBDTcWMYfNSQ28kTFZeyEJOVKVgTGQmeLlo1qEaE9/GQwENjzTnfn3rwzfDXESTVnL0WKxdKBSysNzQuhbD3ajxpRzHoFeJ04eelBDfnYbISYfvfoEvf6w3IOFY1/03FYsC/R0TLYBMjrD2fYf5q/9lPvc4iEm1JLn4ivuUvB7jFFu6x+U9DDZ0dtqGChvM7C/GE78upDjYbydWopQswcniGJ2es45",
+  "not": "Finans senaryo: 60/40 için ortağın koyması gereken sermaye"
 }
