@@ -1,7 +1,7 @@
 {
-  "surum": 110,
-  "paket": "surumler/dsolar-110.zip",
-  "sha256": "9bf81483d304902c5344ff88bd61c037bbf7f404209843ed47fc02de72323c21",
-  "imza": "eocyzDyTG6NJi7adX7JByix645RPPeEHny5k6ywSoJhtRzJy51Ho62pijO7+qOd6EWLTTGqRanHK4JYguc5Bq5uOYlLArZXG6SQ3/oKbzJsZntdz4tmyJ0pfqQ7FYO/9HQ2mwo/Pw0sKpywersJ0qx1y9S9cPnm7rji85Hss8MCqzZlbK9yh5jy9QgB0EONCrOUIHDD8z+hW9O/UTefP/nGvzxS9sxwUA5UAsah4apZhPDcmWz/agEcoW/mlqghSKevN5p7mtTsLXuUG2Up7c8UFcQaZX7xJdc0Lb3okwlrcxsxeCjQdEO6Ie/ABLAw7ORCrRtrArJCmVoPM7ceJs/+7adrnL42pxAPs8X/nnoiO4ZheqA1zNAwqd9vvWEgaltA2dEBjBf0ihmCOcYmPEk8LLMGbRXGUNnQjsWG1i+AUi0XZafJU6jzQrJ7nBhTEh17n9I+b4PLPscxuSDN9Suk0IIybYX+QEXLoZ52Yg3owMHppve1toDUexEjlr6b6",
-  "not": "Finans senaryo: yıllara göre enflasyon/kur/tarife, çevir düğmesi, adım düzenleme"
+  "surum": 111,
+  "paket": "surumler/dsolar-111.zip",
+  "sha256": "1e747fd1a33dad78e98d6f31b753b600213e6027e4f755b3ec2f2f5fd97cf0ec",
+  "imza": "SXeYbjF+ev8YoO9lakebT/4RPQC69eoNw2XVmM65R7My43SVWunf1c7c6mjvZOa5MCCB8UIZoH6hVhl4irwXcY0SRxiOpTK7EHuiwPSnBJ/vIusB3vRdmtnehZOKqU0jktD0XFOeSHwgKJlzDRs9uKwre0XjMh9bk/crkT6sr4Mn7yzbcYRezoYC+EXz7kosyGcDiQrF6IOzFSLGZoz58jCg1358g9nGig/vFFIDhNTXnRgr5al4wF4nr2PLYBMCaan2QarsOHmWAmCsdiiu7twR2azcuvSK7RWfBpydUDjO25BBNS0vbQfvX45vErC0xbC7lSfP1S8GS7LPV9NHBlqXtm5MDm0o/Hp18aT6+U2Tj22o7zBZdIoQpjOAeKH/BTNEPb9hy+A1JKyv/3ofs8E9ScvS8we5KbGWN2cgKtLmZb16837NN3c73+3jq8/YxeML0o4Gw4/ibCQcHz0l+Kk53ZOmMQdHABoHqQV9KpNV18FChFt/vAjHxD8bYtT0",
+  "not": "Finans senaryo: Orhan payı KDV dahil faturalanır, KDV'si indirilir"
 }
